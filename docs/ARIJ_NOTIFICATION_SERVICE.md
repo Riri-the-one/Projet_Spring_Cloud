@@ -33,7 +33,7 @@ Le mode par défaut est **off** : aucun consommateur Booking/Payment et aucun fa
 paiement. Le seul adaptateur exécutable accepte le mode explicite **probe**, topic fixe
 `ticketflow.infra.notification.probe.v1`, groupe isolé `ticketflow-notification-probe-*`.
 Il n'accepte que NotificationProbe/source infra-test/version 1, avec une taille bornée.
-Le mode business est refusé tant que les contrats ne sont pas validés.
+Le [mode business](ARIJ_BUSINESS_KAFKA_INTEGRATION.md) reste désactivé par défaut et exige une activation explicite sous PostgreSQL après validation des contrats.
 
 Consommation par enregistrement, auto-commit désactivé. Les messages invalides ou
 contradictoires sont inscrits en quarantaine avec topic/partition/offset, empreinte et
