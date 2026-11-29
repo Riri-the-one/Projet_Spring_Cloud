@@ -1,0 +1,46 @@
+spring:
+  application:
+    name: payment-service
+
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/ticketflow}
+          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8180/realms/ticketflow/protocol/openid-connect/certs}
+
+  datasource:
+    url: jdbc:postgresql://localhost:5433/ticketflow_payment
+    username: ticketflow_payment
+    password: ${PAYMENT_DB_PASSWORD}
+
+  flyway:
+    enabled: true
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+
+  kafka:
+    bootstrap-servers: ${SPRING_KAFKA_BOOTSTRAP_SERVERS:127.0.0.1:29092}
+
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      acks: all
+      retries: 3
+      properties:
+        enable.idempotence: true
+        delivery.timeout.ms: 30000
+        request.timeout.ms: 10000
+
+ticketflow:
+  security:
+    audience: ${TICKETFLOW_JWT_AUDIENCE:ticketflow-api}
+
+booking:
+  service:
+    url: ${BOOKING_SERVICE_URL:http://localhost:8083}
+
+server:
+  port: 8084

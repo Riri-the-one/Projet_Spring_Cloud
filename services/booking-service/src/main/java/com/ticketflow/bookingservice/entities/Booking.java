@@ -1,14 +1,7 @@
 package com.ticketflow.bookingservice.entities;
 
 import com.ticketflow.bookingservice.exceptions.BookingRuleException;
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.Table;
+import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.time.Instant;
 
@@ -23,11 +16,9 @@ public class Booking {
     @Column(nullable = false)
     private Long eventId;
 
-    /** Copied when booking: the title (and the price) shown later must not change if the event does. */
     @Column(nullable = false, length = 150)
     private String eventTitle;
 
-    /** Not checked against customer-service yet: the identity comes from the token in a later step. */
     @Column(nullable = false)
     private Long customerId;
 
@@ -47,38 +38,102 @@ public class Booking {
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
 
-    protected Booking() { // required by JPA
+    private Instant validUntil;
+
+    private Instant expiresAt;
+
+    protected Booking() {
     }
 
-    public Booking(Long eventId, String eventTitle, Long customerId, int quantity,
+    public Booking(Long eventId, String eventTitle,
+                   Long customerId, int quantity,
                    BigDecimal unitPrice, Instant createdAt) {
+
         if (quantity < 1) {
-            throw new IllegalArgumentException("quantity must be at least 1");
+            throw new IllegalArgumentException(
+                    "quantity must be at least 1"
+            );
         }
+
         this.eventId = eventId;
         this.eventTitle = eventTitle;
         this.customerId = customerId;
         this.quantity = quantity;
         this.unitPrice = unitPrice;
-        this.totalPrice = unitPrice.multiply(BigDecimal.valueOf(quantity));
+        this.totalPrice = unitPrice.multiply(
+                BigDecimal.valueOf(quantity)
+        );
         this.createdAt = createdAt;
+        this.expiresAt = createdAt.plusSeconds(900);
     }
 
-    /** PENDING or CONFIRMED -> CANCELLED. */
-    public void cancel() {
-        if (status == BookingStatus.CANCELLED) {
-            throw new BookingRuleException("The booking is already cancelled");
+    public boolean confirm() {
+
+        if (status != BookingStatus.PENDING) {
+            return false;
         }
+
+        status = BookingStatus.CONFIRMED;
+        return true;
+    }
+
+    public void cancel() {
+
+        if (status == BookingStatus.CANCELLED
+                || status == BookingStatus.EXPIRED) {
+            throw new BookingRuleException(
+                    "The booking is already cancelled or expired"
+            );
+        }
+
         status = BookingStatus.CANCELLED;
     }
 
+    public boolean expire(Instant now) {
+
+        if (status != BookingStatus.PENDING) {
+            return false;
+        }
+
+        if (expiresAt == null || now.isBefore(expiresAt)) {
+            return false;
+        }
+
+        status = BookingStatus.EXPIRED;
+        return true;
+    }
+
+    public void setValidUntil(Instant validUntil) {
+        this.validUntil = validUntil;
+    }
+
+    public void setExpiresAt(Instant expiresAt) {
+        this.expiresAt = expiresAt;
+    }
+
+    public Instant getValidUntil() {
+        return validUntil;
+    }
+
+    public Instant getExpiresAt() {
+        return expiresAt;
+    }
+
     public Long getId() { return id; }
+
     public Long getEventId() { return eventId; }
+
     public String getEventTitle() { return eventTitle; }
+
     public Long getCustomerId() { return customerId; }
+
     public int getQuantity() { return quantity; }
+
     public BigDecimal getUnitPrice() { return unitPrice; }
+
     public BigDecimal getTotalPrice() { return totalPrice; }
+
     public BookingStatus getStatus() { return status; }
+
     public Instant getCreatedAt() { return createdAt; }
 }
