@@ -70,6 +70,25 @@ public class BusinessNotificationListenerTest {
         assertThat(notifications.existsById(paymentId)).isEqualTo(fromPayment);
     }
 
+    @ParameterizedTest
+    @CsvSource({"off,true,false", "payment,false,true"})
+    void declinedPaymentAndItsBookingCancellationProduceOneNotification(
+            String authority, boolean expectCancellation, boolean expectFailure) {
+        var paymentId = UUID.randomUUID();
+        var cancellationId = UUID.randomUUID();
+        var payment = event(PAYMENT, paymentId, "PaymentFailed", "payment-service",
+                "\"status\":\"FAILED\",\"paymentId\":41,\"failureCode\":\"PAYMENT_DECLINED\"");
+        var cancellation = event(BOOKING, cancellationId, "BookingCancelled", "booking-service",
+                "\"status\":\"CANCELLED\",\"paymentStatus\":\"FAILED\",\"paymentId\":\"41\"");
+        var consumer = listener(authority);
+        consumer.receive(cancellation);
+        consumer.receive(payment);
+        consumer.receive(payment);
+        consumer.receive(cancellation);
+        assertThat(notifications.existsById(paymentId)).isEqualTo(expectFailure);
+        assertThat(notifications.existsById(cancellationId)).isEqualTo(expectCancellation);
+    }
+
     @Test void lateConfirmationDoesNotRewriteTheCancellationFact() {
         var cancelled = UUID.randomUUID();
         var confirmed = UUID.randomUUID();
