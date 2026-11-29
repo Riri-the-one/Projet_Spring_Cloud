@@ -13,7 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-/** No network ingress calls this service. A future trusted Booking adapter must validate its contract first. */
+/** Atomic issuance for an admissible Booking confirmation. */
 @Service
 public class TicketIssuanceService {
     private final TicketBatchRepo batches;
@@ -46,8 +46,12 @@ public class TicketIssuanceService {
                 return tickets.findByBatchBookingIdOrderByLineIdAscSeatIndexAsc(confirmation.bookingId()).stream().map(Ticket::getId).toList();
             });
         } catch (DataIntegrityViolationException duplicate) {
-            return transaction.execute(status -> batches.findById(confirmation.bookingId())
-                    .map(batch -> replay(batch, fingerprint)).orElseThrow(ConfirmationConflictException::new));
+            return transaction.execute(status -> {
+                var existing = batches.findById(confirmation.bookingId());
+                if (existing.isPresent()) return replay(existing.get(), fingerprint);
+                if (batches.existsByMessageId(confirmation.messageId())) throw new ConfirmationConflictException();
+                throw duplicate;
+            });
         }
     }
     private List<UUID> replay(TicketBatch batch, String fingerprint) {

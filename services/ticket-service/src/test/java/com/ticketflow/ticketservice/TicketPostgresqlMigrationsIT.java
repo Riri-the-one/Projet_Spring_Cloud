@@ -35,9 +35,9 @@ class TicketPostgresqlMigrationsIT {
             statement.execute("insert into "+schema+".ticket_batches(booking_id,customer_id,message_id,fingerprint,version) "
                     +"values(42,123,'"+UUID.randomUUID()+"','"+"0".repeat(64)+"',0)");
         }
-        assertThat(flyway(schema,"2").migrate().migrationsExecuted).isEqualTo(1);
-        assertThat(flyway(schema,"2").migrate().migrationsExecuted).isZero();
-        flyway(schema,"2").validate();
+        assertThat(flyway(schema,"3").migrate().migrationsExecuted).isEqualTo(2);
+        assertThat(flyway(schema,"3").migrate().migrationsExecuted).isZero();
+        flyway(schema,"3").validate();
         try(var connection=DriverManager.getConnection(url,"ticketflow_ticket",password());var statement=connection.createStatement();
             var result=statement.executeQuery("select customer_id from "+schema+".ticket_batches where booking_id=42")) {
             assertThat(result.next()).isTrue(); assertThat(result.getLong(1)).isEqualTo(123L);

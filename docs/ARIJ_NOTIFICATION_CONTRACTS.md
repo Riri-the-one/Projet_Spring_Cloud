@@ -44,5 +44,5 @@ ne sont pas inventées dans ce lot.
 
 L'adaptateur technique n'accepte que `NotificationProbe`, source `infra-test`, sur
 `ticketflow.infra.notification.probe.v1`. Ses données kind, bookingId, customerId et
-occurredAt sont des fixtures de test. Le mode business échoue volontairement au
-démarrage ; ajouter un adaptateur métier demandera une revue du contrat accepté.
+occurredAt sont des fixtures de test. Le [guide Kafka métier](ARIJ_BUSINESS_KAFKA_INTEGRATION.md)
+décrit l'adaptateur provisoire, désactivé par défaut, et la sélection d'une autorité d'échec.

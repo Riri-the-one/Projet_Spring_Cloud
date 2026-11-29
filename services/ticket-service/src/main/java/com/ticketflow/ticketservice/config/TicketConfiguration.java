@@ -16,6 +16,9 @@ public class TicketConfiguration {
         boolean postgres = env.acceptsProfiles(Profiles.of("postgresql"));
         boolean h2 = env.acceptsProfiles(Profiles.of("demo-h2"));
         if (postgres == h2) throw new IllegalStateException("Exactly one Ticket storage profile is required");
+        if (env.getProperty("ticketflow.ticket.business-enabled", Boolean.class, false)) {
+            require(postgres, "Ticket business Kafka requires PostgreSQL");
+        }
         String url = env.getProperty("spring.datasource.url", "");
         if (h2) {
             require(url.startsWith("jdbc:h2:mem:"), "Ticket demo requires an in-memory database");
