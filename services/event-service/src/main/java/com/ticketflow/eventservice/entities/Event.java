@@ -24,6 +24,12 @@ public class Event {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+    @Column(name = "owner_issuer", length = 255, updatable = false)
+    private String ownerIssuer;
+
+    @Column(name = "owner_subject", length = 255, updatable = false)
+    private String ownerSubject;
+
 
     @Column(nullable = false, length = 150)
     private String title;
@@ -44,6 +50,10 @@ public class Event {
     private int capacity;
 
     @Enumerated(EnumType.STRING)
+    @Column(name = "categorie", length = 30)
+    private CategorieEvenement categorie;
+
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private EventStatus status = EventStatus.DRAFT;
 
@@ -60,7 +70,12 @@ public class Event {
         this.price = price;
         this.capacity = capacity;
     }
-
+    public Event(String title, String description, String venue, Instant startsAt,
+                 BigDecimal price, int capacity, String ownerIssuer, String ownerSubject) {
+        this(title, description, venue, startsAt, price, capacity);
+        this.ownerIssuer = ownerIssuer;
+        this.ownerSubject = ownerSubject;
+    }
     /**
      * Business rules on update:
      * - a CLOSED event cannot be modified;
@@ -98,5 +113,14 @@ public class Event {
             throw new InvalidEventStateException("Only a PUBLISHED event can be closed, but it is " + status);
         }
         status = EventStatus.CLOSED;
+    }
+    public void changerCategorie(CategorieEvenement categorie) {
+        if (status == EventStatus.CLOSED) {
+            throw new InvalidEventStateException(
+                    "Impossible de modifier la catégorie d'un événement clôturé"
+            );
+        }
+
+        this.categorie = categorie;
     }
 }

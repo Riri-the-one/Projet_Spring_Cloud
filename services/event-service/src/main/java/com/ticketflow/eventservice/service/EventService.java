@@ -8,6 +8,10 @@ import com.ticketflow.eventservice.repos.EventRepo;
 import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 
 @Service
 @Transactional
@@ -19,16 +23,40 @@ public class EventService {
         this.repo = repo;
     }
 
+
     public Event create(EventRequest request) {
-        return repo.save(new Event(request.title(), request.description(), request.venue(),
-                request.startsAt(), request.price(), request.capacity()));
+        return create(request, null, null);
     }
+
+    public Event create(EventRequest request, String ownerIssuer, String ownerSubject) {
+        Event event = new Event(
+                request.title(),
+                request.description(),
+                request.venue(),
+                request.startsAt(),
+                request.price(),
+                request.capacity(),
+                ownerIssuer,
+                ownerSubject
+        );
+
+        event.changerCategorie(request.categorie());
+        return repo.save(event);
+    }
+
 
     @Transactional(readOnly = true)
     public Event get(Long id) {
         return repo.findById(id).orElseThrow(() -> new EventNotFoundException(id));
     }
-
+    @Transactional(readOnly = true)
+    public Event getPublished(Long id) {
+        Event event = get(id);
+        if (event.getStatus() != EventStatus.PUBLISHED) {
+            throw new EventNotFoundException(id);
+        }
+        return event;
+    }
     /** The public catalog: only PUBLISHED events, optionally filtered by venue. */
     @Transactional(readOnly = true)
     public List<Event> listPublished(String venue) {
@@ -37,22 +65,62 @@ public class EventService {
         }
         return repo.findByStatusAndVenueIgnoreCaseOrderByStartsAtAsc(EventStatus.PUBLISHED, venue.trim());
     }
+    @Transactional(readOnly = true)
+    public Page<Event> searchPublished(String venue, String keyword, int page, int size) {
+        String venueFilter = venue == null ? "" : venue.trim();
+        String keywordFilter = keyword == null ? "" : keyword.trim();
 
-    public Event update(Long id, EventRequest request) {
+        var pageable = PageRequest.of(page, size, Sort.by("startsAt", "id"));
+
+        return repo.searchCatalog(EventStatus.PUBLISHED, venueFilter, keywordFilter, pageable);
+    }
+    @Transactional(readOnly = true)
+    public List<Event> listOwnedEvents(String issuer, String subject) {
+        if (issuer == null || issuer.isBlank() || subject == null || subject.isBlank()) {
+            throw new AccessDeniedException("Identité du propriétaire manquante.");
+        }
+
+        return repo.findByOwnerIssuerAndOwnerSubjectOrderByStartsAtAscIdAsc(issuer, subject);
+    }
+    private Event getManageableEvent(Long id, String issuer, String subject, boolean admin) {
         Event event = get(id);
-        event.update(request.title(), request.description(), request.venue(),
-                request.startsAt(), request.price(), request.capacity());
+
+        boolean owner = issuer != null && subject != null
+                && issuer.equals(event.getOwnerIssuer())
+                && subject.equals(event.getOwnerSubject());
+
+        if (!admin && !owner) {
+            throw new AccessDeniedException("Vous ne pouvez pas gérer cet événement.");
+        }
+
+        return event;
+    }
+    public Event update(Long id, EventRequest request, String issuer, String subject, boolean admin) {
+        Event event = getManageableEvent(id, issuer, subject, admin);
+
+        event.update(
+                request.title(),
+                request.description(),
+                request.venue(),
+                request.startsAt(),
+                request.price(),
+                request.capacity()
+        );
+
+        event.changerCategorie(request.categorie());
+
         return event;
     }
 
-    public Event publish(Long id) {
-        Event event = get(id);
+
+    public Event publish(Long id, String issuer, String subject, boolean admin) {
+        Event event = getManageableEvent(id, issuer, subject, admin);
         event.publish();
         return event;
     }
 
-    public Event close(Long id) {
-        Event event = get(id);
+    public Event close(Long id, String issuer, String subject, boolean admin) {
+        Event event = getManageableEvent(id, issuer, subject, admin);
         event.close();
         return event;
     }
