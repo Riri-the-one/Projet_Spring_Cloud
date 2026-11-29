@@ -11,15 +11,18 @@ public record KafkaEvent(
         String source,
         Instant occurredAt,
         String aggregateId,
+        long aggregateVersion,
         String correlationId,
         Map<String, Object> data
 ) {
+
     public static KafkaEvent create(
             String eventType,
             String aggregateId,
             String correlationId,
             Map<String, Object> data
     ) {
+
         return new KafkaEvent(
                 UUID.randomUUID(),
                 eventType,
@@ -27,6 +30,7 @@ public record KafkaEvent(
                 "payment-service",
                 Instant.now(),
                 aggregateId,
+                1L,
                 correlationId,
                 data
         );

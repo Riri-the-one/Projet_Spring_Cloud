@@ -8,6 +8,7 @@ import com.ticketflow.bookingservice.exceptions.ResourceNotFoundException;
 import com.ticketflow.bookingservice.service.BookingService;
 
 import jakarta.validation.Valid;
+
 import java.net.URI;
 import java.util.List;
 
@@ -28,14 +29,21 @@ public class BookingController {
             BookingService service,
             CustomerClient customerClient
     ) {
+
         this.service = service;
         this.customerClient = customerClient;
     }
 
     @PostMapping
     ResponseEntity<BookingResponse> create(
+
             @AuthenticationPrincipal Jwt jwt,
-            @Valid @RequestBody BookingRequest request
+
+            @RequestHeader("Idempotency-Key")
+            String idempotencyKey,
+
+            @Valid @RequestBody
+            BookingRequest request
     ) {
 
         Long customerId = resolveCustomer(jwt);
@@ -44,7 +52,8 @@ public class BookingController {
                 service.book(
                         request.eventId(),
                         customerId,
-                        request.quantity()
+                        request.quantity(),
+                        idempotencyKey
                 )
         );
 
@@ -54,7 +63,9 @@ public class BookingController {
                 .buildAndExpand(created.id())
                 .toUri();
 
-        return ResponseEntity.created(location).body(created);
+        return ResponseEntity
+                .created(location)
+                .body(created);
     }
 
     @GetMapping
@@ -62,9 +73,7 @@ public class BookingController {
             @AuthenticationPrincipal Jwt jwt
     ) {
 
-        Long customerId = resolveCustomer(jwt);
-
-        return service.list(customerId)
+        return service.list(resolveCustomer(jwt))
                 .stream()
                 .map(BookingResponse::from)
                 .toList();
@@ -76,10 +85,11 @@ public class BookingController {
             @PathVariable Long id
     ) {
 
-        Long customerId = resolveCustomer(jwt);
-
         return BookingResponse.from(
-                requireOwner(id, customerId)
+                requireOwner(
+                        id,
+                        resolveCustomer(jwt)
+                )
         );
     }
 
@@ -89,11 +99,14 @@ public class BookingController {
             @PathVariable Long id
     ) {
 
-        Long customerId = resolveCustomer(jwt);
+        requireOwner(
+                id,
+                resolveCustomer(jwt)
+        );
 
-        requireOwner(id, customerId);
-
-        return BookingResponse.from(service.cancel(id));
+        return BookingResponse.from(
+                service.cancel(id)
+        );
     }
 
     private Long resolveCustomer(Jwt jwt) {
@@ -111,6 +124,7 @@ public class BookingController {
         Booking booking = service.get(bookingId);
 
         if (!booking.getCustomerId().equals(customerId)) {
+
             throw new ResourceNotFoundException(
                     "Booking not found"
             );

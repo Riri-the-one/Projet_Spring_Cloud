@@ -11,15 +11,28 @@ public record KafkaEvent(
         String source,
         Instant occurredAt,
         String aggregateId,
+        long aggregateVersion,
         String correlationId,
         Map<String, Object> data
 ) {
+
     public static KafkaEvent create(
             String eventType,
             String aggregateId,
             String correlationId,
             Map<String, Object> data
     ) {
+
+        long version = switch (eventType) {
+            case "BookingCreated" -> 1L;
+            case "BookingConfirmed",
+                 "BookingCancelled",
+                 "BookingExpired" -> 2L;
+            default -> throw new IllegalArgumentException(
+                    "Unsupported booking event: " + eventType
+            );
+        };
+
         return new KafkaEvent(
                 UUID.randomUUID(),
                 eventType,
@@ -27,6 +40,7 @@ public record KafkaEvent(
                 "booking-service",
                 Instant.now(),
                 aggregateId,
+                version,
                 correlationId,
                 data
         );

@@ -2,23 +2,26 @@ package com.ticketflow.bookingservice.service;
 
 import com.ticketflow.bookingservice.clients.EventClient;
 import com.ticketflow.bookingservice.clients.EventView;
+import com.ticketflow.bookingservice.clients.EventStockClient;
 import com.ticketflow.bookingservice.entities.Booking;
+import com.ticketflow.bookingservice.entities.BookingStatus;
 import com.ticketflow.bookingservice.exceptions.BookingRuleException;
 import com.ticketflow.bookingservice.exceptions.ResourceNotFoundException;
 import com.ticketflow.bookingservice.exceptions.UpstreamUnavailableException;
 import com.ticketflow.bookingservice.repos.BookingRepo;
-import com.ticketflow.bookingservice.repos.SeatInventoryRepo;
 import com.ticketflow.bookingservice.kafka.BookingOutboxService;
 import com.ticketflow.bookingservice.kafka.KafkaEvent;
 
 import feign.FeignException;
+
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 import org.springframework.cloud.client.circuitbreaker.NoFallbackAvailableException;
-import org.springframework.dao.DataAccessException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -26,102 +29,204 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class BookingService {
 
     private final EventClient events;
+    private final EventStockClient stock;
     private final BookingRepo bookings;
-    private final SeatInventoryRepo inventory;
-    private final SeatInventoryInitializer initializer;
     private final TransactionTemplate tx;
     private final Clock clock;
     private final BookingOutboxService outboxService;
 
     public BookingService(
             EventClient events,
+            EventStockClient stock,
             BookingRepo bookings,
-            SeatInventoryRepo inventory,
-            SeatInventoryInitializer initializer,
             TransactionTemplate tx,
             Clock clock,
             BookingOutboxService outboxService
     ) {
         this.events = events;
+        this.stock = stock;
         this.bookings = bookings;
-        this.inventory = inventory;
-        this.initializer = initializer;
         this.tx = tx;
         this.clock = clock;
         this.outboxService = outboxService;
     }
 
-    public Booking book(Long eventId, Long customerId, int quantity) {
+    public Booking book(
+            Long eventId,
+            Long customerId,
+            int quantity,
+            String idempotencyKey
+    ) {
 
-        EventView event = fetchEvent(eventId);
+        if (idempotencyKey == null
+                || idempotencyKey.isBlank()
+                || idempotencyKey.length() > 100) {
 
-        if (!"PUBLISHED".equals(event.status())) {
             throw new BookingRuleException(
-                    "The event is not open for booking"
+                    "A valid Idempotency-Key is required"
             );
         }
 
-        if (!event.startsAt().isAfter(Instant.now(clock))) {
+        if (quantity < 1 || quantity > 10) {
             throw new BookingRuleException(
-                    "The event has already started"
+                    "Invalid quantity"
             );
         }
 
-        try {
-            initializer.ensureExists(eventId, event.capacity());
-        } catch (DataAccessException concurrentCreation) {
-        }
+        Booking booking = bookings
+                .findByCustomerIdAndIdempotencyKey(
+                        customerId, idempotencyKey
+                )
+                .orElse(null);
 
-        return tx.execute(status -> {
+        if (booking == null) {
 
-            if (inventory.reserve(
-                    eventId, quantity, event.capacity()) == 0) {
+            EventView event = fetchEvent(eventId);
 
+            Instant now = Instant.now(clock);
+
+            if (!"PUBLISHED".equals(event.status())) {
                 throw new BookingRuleException(
-                        "Not enough seats left for this event"
+                        "The event is not open for booking"
                 );
             }
 
-            Booking booking = new Booking(
-                    eventId,
-                    event.title(),
-                    customerId,
-                    quantity,
-                    event.price(),
-                    Instant.now(clock)
+            if (!event.startsAt().isAfter(now)) {
+                throw new BookingRuleException(
+                        "The event has already started"
+                );
+            }
+
+            try {
+
+                booking = tx.execute(status -> {
+
+                    Booking created = new Booking(
+                            eventId,
+                            event.title(),
+                            customerId,
+                            quantity,
+                            event.price(),
+                            now
+                    );
+
+                    created.setValidUntil(event.startsAt());
+
+                    if (created.getExpiresAt()
+                            .isAfter(event.startsAt())) {
+
+                        created.setExpiresAt(
+                                event.startsAt()
+                        );
+                    }
+
+                    created.prepareReservation(
+                            idempotencyKey,
+                            UUID.randomUUID().toString()
+                    );
+
+                    return bookings.saveAndFlush(created);
+                });
+
+            } catch (DataIntegrityViolationException ex) {
+
+                booking = bookings
+                        .findByCustomerIdAndIdempotencyKey(
+                                customerId,
+                                idempotencyKey
+                        )
+                        .orElseThrow(() -> ex);
+            }
+        }
+
+        if (!booking.getEventId().equals(eventId)
+                || booking.getQuantity() != quantity) {
+
+            throw new BookingRuleException(
+                    "Idempotency key already used with different data"
             );
+        }
 
-            booking.setValidUntil(event.startsAt());
+        Long bookingId = booking.getId();
 
-            Booking saved = bookings.save(booking);
+        Booking result = tx.execute(status -> {
 
-            saveEvent("booking.created", saved);
+            Booking current = findForUpdate(bookingId);
+
+            if (current.getStatus()
+                    != BookingStatus.RESERVING) {
+                return current;
+            }
+
+            if (current.expire(Instant.now(clock))) {
+
+                saveEvent("BookingExpired", current);
+
+                return bookings.save(current);
+            }
+
+            try {
+
+                stock.reserve(
+                        current.getEventId(),
+                        current.getHoldRequestId(),
+                        current.getQuantity()
+                );
+
+            } catch (BookingRuleException ex) {
+
+                current.cancel();
+
+                return bookings.save(current);
+            }
+
+            if (current.expire(Instant.now(clock))) {
+
+                saveEvent("BookingExpired", current);
+
+                return bookings.save(current);
+            }
+
+            current.activate();
+
+            Booking saved = bookings.save(current);
+
+            saveEvent("BookingCreated", saved);
 
             return saved;
         });
+
+        if (result.getStatus() == BookingStatus.CANCELLED) {
+            throw new BookingRuleException(
+                    "Booking cancelled or seats unavailable"
+            );
+        }
+
+        if (result.getStatus() == BookingStatus.EXPIRED) {
+            throw new BookingRuleException(
+                    "Booking has expired"
+            );
+        }
+
+        return result;
     }
 
     public Booking cancel(Long id) {
 
         return tx.execute(status -> {
 
-            Booking booking = bookings.findByIdForUpdate(id)
-                    .orElseThrow(() ->
-                            new ResourceNotFoundException(
-                                    "Booking " + id + " not found"
-                            )
-                    );
+            Booking booking = findForUpdate(id);
+
+            if (booking.getStatus()
+                    == BookingStatus.CANCELLED) {
+                return booking;
+            }
 
             booking.cancel();
 
-            inventory.release(
-                    booking.getEventId(),
-                    booking.getQuantity()
-            );
-
             Booking saved = bookings.save(booking);
 
-            saveEvent("booking.cancelled", saved);
+            saveEvent("BookingCancelled", saved);
 
             return saved;
         });
@@ -139,14 +244,26 @@ public class BookingService {
 
     public List<Booking> list(Long customerId) {
 
-        return customerId == null
-                ? bookings.findAllByOrderByCreatedAtDescIdDesc()
-                : bookings.findByCustomerIdOrderByCreatedAtDescIdDesc(
-                customerId
-        );
+        return bookings
+                .findByCustomerIdOrderByCreatedAtDescIdDesc(
+                        customerId
+                );
     }
 
-    private void saveEvent(String eventType, Booking booking) {
+    private Booking findForUpdate(Long id) {
+
+        return bookings.findByIdForUpdate(id)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Booking " + id + " not found"
+                        )
+                );
+    }
+
+    private void saveEvent(
+            String eventType,
+            Booking booking
+    ) {
 
         KafkaEvent event = KafkaEvent.create(
                 eventType,
@@ -158,25 +275,30 @@ public class BookingService {
                         "customerId", booking.getCustomerId(),
                         "quantity", booking.getQuantity(),
                         "totalPrice", booking.getTotalPrice(),
-                        "status", booking.getStatus().name()
+                        "status", booking.getStatus().name(),
+                        "expiresAt",
+                        booking.getExpiresAt().toString()
                 )
         );
 
-        outboxService.saveEvent(booking.getId(), event);
+        outboxService.saveEvent(
+                booking.getId(), event
+        );
     }
 
     private EventView fetchEvent(Long eventId) {
 
         try {
+
             return events.get(eventId);
 
-        } catch (RuntimeException e) {
+        } catch (RuntimeException ex) {
 
             Throwable cause =
-                    (e instanceof NoFallbackAvailableException
-                            && e.getCause() != null)
-                            ? e.getCause()
-                            : e;
+                    ex instanceof NoFallbackAvailableException
+                            && ex.getCause() != null
+                            ? ex.getCause()
+                            : ex;
 
             if (cause instanceof FeignException feign
                     && feign.status() == 404) {

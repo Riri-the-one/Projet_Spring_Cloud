@@ -14,7 +14,8 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
-public interface BookingRepo extends JpaRepository<Booking, Long> {
+public interface BookingRepo
+        extends JpaRepository<Booking, Long> {
 
     List<Booking> findByCustomerIdOrderByCreatedAtDescIdDesc(
             Long customerId
@@ -22,9 +23,16 @@ public interface BookingRepo extends JpaRepository<Booking, Long> {
 
     List<Booking> findAllByOrderByCreatedAtDescIdDesc();
 
+    Optional<Booking> findByCustomerIdAndIdempotencyKey(
+            Long customerId,
+            String idempotencyKey
+    );
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT b FROM Booking b WHERE b.id = :id")
-    Optional<Booking> findByIdForUpdate(@Param("id") Long id);
+    Optional<Booking> findByIdForUpdate(
+            @Param("id") Long id
+    );
 
     @Query("""
             SELECT b.id FROM Booking b
@@ -35,4 +43,10 @@ public interface BookingRepo extends JpaRepository<Booking, Long> {
             @Param("status") BookingStatus status,
             @Param("now") Instant now
     );
+
+    @Query("""
+            SELECT b.id FROM Booking b
+            WHERE b.releasePending = true
+            """)
+    List<Long> findPendingReleaseIds();
 }

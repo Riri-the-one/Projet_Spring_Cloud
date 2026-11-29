@@ -2,7 +2,6 @@ package com.ticketflow.bookingservice.service;
 
 import com.ticketflow.bookingservice.entities.Booking;
 import com.ticketflow.bookingservice.repos.BookingRepo;
-import com.ticketflow.bookingservice.repos.SeatInventoryRepo;
 import com.ticketflow.bookingservice.kafka.BookingOutboxService;
 import com.ticketflow.bookingservice.kafka.KafkaEvent;
 
@@ -17,18 +16,15 @@ import java.util.Map;
 public class BookingExpirationService {
 
     private final BookingRepo bookingRepo;
-    private final SeatInventoryRepo inventoryRepo;
     private final BookingOutboxService outboxService;
     private final Clock clock;
 
     public BookingExpirationService(
             BookingRepo bookingRepo,
-            SeatInventoryRepo inventoryRepo,
             BookingOutboxService outboxService,
             Clock clock
     ) {
         this.bookingRepo = bookingRepo;
-        this.inventoryRepo = inventoryRepo;
         this.outboxService = outboxService;
         this.clock = clock;
     }
@@ -48,11 +44,6 @@ public class BookingExpirationService {
             return;
         }
 
-        inventoryRepo.release(
-                booking.getEventId(),
-                booking.getQuantity()
-        );
-
         bookingRepo.save(booking);
 
         KafkaEvent event = KafkaEvent.create(
@@ -65,10 +56,13 @@ public class BookingExpirationService {
                         "eventId", booking.getEventId(),
                         "quantity", booking.getQuantity(),
                         "status", booking.getStatus().name(),
-                        "expiresAt", booking.getExpiresAt().toString()
+                        "expiresAt",
+                        booking.getExpiresAt().toString()
                 )
         );
 
-        outboxService.saveEvent(booking.getId(), event);
+        outboxService.saveEvent(
+                booking.getId(), event
+        );
     }
 }
