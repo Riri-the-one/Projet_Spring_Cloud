@@ -10,14 +10,26 @@ public class NotificationConfiguration {
     @Bean Clock clock(){return Clock.systemUTC();}
     @Bean DefaultErrorHandler kafkaErrorHandler(){
         // Three attempts per cycle. If storage remains down, retry later instead of losing an unpersisted record.
-        return new DefaultErrorHandler((record,error)->{throw new IllegalStateException("NOTIFICATION_STORAGE_UNAVAILABLE");},new FixedBackOff(1000,2));
+        var logger = org.slf4j.LoggerFactory.getLogger(NotificationConfiguration.class);
+        return new DefaultErrorHandler((record,error)->{
+            logger.warn("Notification Kafka record still pending after three attempts at partition {} offset {}",
+                    record.partition(), record.offset());
+            throw new IllegalStateException("NOTIFICATION_STORAGE_UNAVAILABLE");
+        },new FixedBackOff(1000,2));
     }
     @Bean static BeanFactoryPostProcessor safety(Environment env){return factory->validate(env);}
     static void validate(Environment env){
         boolean h2=env.acceptsProfiles(Profiles.of("demo-h2")),pg=env.acceptsProfiles(Profiles.of("postgresql"));
         require(h2!=pg,"Exactly one explicit Notification storage profile required");
         String mode=env.getProperty("ticketflow.notification.ingress","off");
-        require(mode.equals("off")||mode.equals("probe"),"Business contracts are not accepted; business ingress forbidden");
+        require(java.util.Set.of("off", "probe", "business").contains(mode), "Unknown Notification ingress");
+        String failureAuthority = env.getProperty("ticketflow.notification.failure-authority", "off");
+        require(java.util.Set.of("off", "booking", "payment").contains(failureAuthority), "Unknown failure authority");
+        if (mode.equals("business")) {
+            require(pg, "Notification business Kafka requires PostgreSQL");
+            require(env.getProperty("ticketflow.notification.business-enabled", Boolean.class, false),
+                    "Notification business Kafka requires explicit enablement");
+        }
         if(mode.equals("probe"))require(env.getProperty("ticketflow.notification.probe-group","ticketflow-notification-probe-v1").startsWith("ticketflow-notification-probe-"),"Isolated probe consumer group required");
         String url=env.getProperty("spring.datasource.url","");
         if(pg&&mode.equals("probe")) {
