@@ -1,6 +1,8 @@
 # BookingConfirmed vers Ticket — proposition à valider avec Salma
 
 **Statut : PROPOSÉ, non accepté, aucun consommateur de production connecté.**
+L'adaptateur désactivé et ses conditions d'activation sont décrits dans le
+[guide Kafka métier](ARIJ_BUSINESS_KAFKA_INTEGRATION.md).
 L'audit des branches et du code disponible ne trouve aucun contrat définitif
 `BookingConfirmed`. Booking possède actuellement PENDING/CONFIRMED/CANCELLED mais ne
 produit pas de confirmation après paiement ; son customerId reste transmis par le
@@ -93,4 +95,4 @@ Définir aussi la réception des annulations/remboursements et la révocation de
 les retries, la quarantaine/DLT et l'acquittement après commit.
 Des rôles de producteurs/ACL seront nécessaires hors du réseau local de confiance.
 Le champ `source` seul ne prouve pas l'origine d'un message Kafka.
-Aucun listener, producteur TicketIssued ou consommateur Notification n'est ajouté ici.
+Le guide Kafka métier décrit les adaptateurs de réception. La publication TicketIssued reste à définir.
