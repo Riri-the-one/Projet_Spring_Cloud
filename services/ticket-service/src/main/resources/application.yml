@@ -1,4 +1,16 @@
 spring:
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:127.0.0.1:29092}
+    consumer:
+      enable-auto-commit: false
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      properties:
+        max.poll.records: 20
+    listener:
+      ack-mode: record
+      missing-topics-fatal: true
   flyway:
     enabled: false
   application:
@@ -25,6 +37,8 @@ spring:
 server:
   port: 8084
 ticketflow:
+  ticket:
+    business-enabled: ${TICKETFLOW_TICKET_BUSINESS_ENABLED:false}
   customer-url: ${CUSTOMER_SERVICE_URL:http://localhost:8081}
   security:
     audience: ${TICKETFLOW_JWT_AUDIENCE:ticketflow-api}
@@ -39,5 +53,6 @@ management:
       show-components: never
 logging:
   level:
+    org.springframework.kafka.listener.DefaultErrorHandler: "OFF"
     org.hibernate.orm.jdbc.error: "OFF"
     org.hibernate.engine.jdbc.spi.SqlExceptionHelper: "OFF"

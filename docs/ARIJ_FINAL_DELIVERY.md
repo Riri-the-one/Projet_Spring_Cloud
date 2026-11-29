@@ -92,7 +92,7 @@ Versions déjà fixées : PostgreSQL 18.7-bookworm, Apache Kafka 4.4.0 KRaft, Ke
 | ticketflow_customer | Arij | PostgreSQL, Flyway et validate |
 | ticketflow_event | Manar | Base provisionnée ; application encore H2 |
 | ticketflow_booking | Salma | Base provisionnée ; application encore H2 |
-| ticketflow_ticket | Arij | PostgreSQL, Flyway V1/V2 et validate |
+| ticketflow_ticket | Arij | PostgreSQL, Flyway V1–V3 et validate |
 | ticketflow_notification | Arij | PostgreSQL, Flyway V1/V2 et validate |
 
 Le compte d'administration PostgreSQL ne sert pas aux applications. Les cinq comptes métier ne peuvent pas se connecter aux quatre autres bases. Les volumes nommés PostgreSQL, Kafka et Keycloak sont conservés. Aucun accès direct entre bases métier n'est utilisé.
@@ -109,7 +109,7 @@ Le compte d'administration PostgreSQL ne sert pas aux applications. Les cinq com
 
 Les quatre topics métier ont trois partitions, réplication 1 et rétention sept jours en développement. La clé est l'ID de l'agrégat (bookingId ou eventId métier) ; l'eventId UUID d'enveloppe identifie un message unique. Une chaîne source n'authentifie pas un producteur ; Kafka local n'a pas encore d'ACL/TLS.
 
-**BLOQUÉ PAR CONTRAT EXTERNE** : les branches accessibles ne fournissent pas encore de BookingConfirmed accepté ni de producteur après paiement admissible. La branche feature/salma-booking à 4c08ab8 ne suffit pas. Les consommateurs métier Ticket et Notification restent désactivés ; ingress=business est refusé. Le probe Notification ne fonctionne en PostgreSQL que dans un schéma notification_test_UUID. Il ne remplit pas le runtime public.
+**BLOQUÉ PAR CONTRAT EXTERNE** : aucun BookingConfirmed émis par un producteur Kafka validé n'est disponible. Les [adaptateurs métier](ARIJ_BUSINESS_KAFKA_INTEGRATION.md) restent désactivés par défaut. Le probe Notification ne fonctionne en PostgreSQL que dans un schéma notification_test_UUID.
 
 À valider avec Salma :
 - customerId fiable, résolu par JWT via GET /internal/customers/me ; jamais pris dans Angular.

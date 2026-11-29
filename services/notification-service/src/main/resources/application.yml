@@ -43,6 +43,8 @@ ticketflow:
     audience: ${TICKETFLOW_JWT_AUDIENCE:ticketflow-api}
   notification:
     ingress: "off"
+    business-enabled: ${TICKETFLOW_NOTIFICATION_BUSINESS_ENABLED:false}
+    failure-authority: ${TICKETFLOW_NOTIFICATION_FAILURE_AUTHORITY:off}
     max-attempts: 3
     backoff-ms: 1000
     delivery-enabled: true

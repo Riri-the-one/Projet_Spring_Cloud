@@ -122,7 +122,8 @@ les commandes de provisionnement, tests et démarrage. La base `ticketflow_ticke
 son compte/secret sont distincts de Customer/Event/Booking. La procédure additive est
 explicite sur volume neuf ou existant ; le bootstrap initial n'est pas rejoué.
 
-Le profil `postgresql` active Flyway V1/V2 pour lots et billets et Hibernate validate.
+Le profil `postgresql` active Flyway V1–V3 pour lots, billets et rejets Kafka, ainsi que Hibernate validate.
+Voir le [guide Kafka métier](../../docs/ARIJ_BUSINESS_KAFKA_INTEGRATION.md) pour l'adaptateur désactivé par défaut.
 Les codes, IDs et garanties d'idempotence sont conservés dans le volume PostgreSQL.
 La garde interdit les profils ambigus, une base étrangère et les DDL destructifs.
 Le profil `demo-h2` reste disponible sans secret PostgreSQL Ticket : sa base est
