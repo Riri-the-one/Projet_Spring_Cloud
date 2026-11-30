@@ -10,4 +10,8 @@
   <p>Lieu : {{ details.venue }}</p>
   <p>Date : {{ details.startsAt | date:'dd/MM/yyyy HH:mm' }}</p>
   <p>Prix : {{ details.price }}</p>
+  <a routerLink="/customer"
+     [queryParams]="{ eventId: details.id }">
+    Réserver cet événement
+  </a>
 }

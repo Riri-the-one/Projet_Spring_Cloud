@@ -1,0 +1,86 @@
+<section class="customer-page">
+  <a routerLink="/events">← Retour au catalogue</a>
+  <h1>Mon espace client</h1>
+  <p>Réservez vos événements et retrouvez vos billets.</p>
+
+  @if (!auth.authenticated()) {
+    <button (click)="auth.login()">Se connecter</button>
+  } @else {
+    @if (message()) {
+      <p class="success" role="status">{{ message() }}</p>
+    }
+
+    @if (error()) {
+      <p class="error" role="alert">{{ error() }}</p>
+    }
+
+    <article class="panel">
+      <h2>Nouvelle réservation</h2>
+
+      <label>Identifiant de l'événement</label>
+      <input type="number" min="1" [(ngModel)]="eventId">
+
+      <label>Nombre de places</label>
+      <input type="number" min="1" max="10" [(ngModel)]="quantity">
+
+      <button [disabled]="busy()" (click)="reserve()">
+        Réserver
+      </button>
+    </article>
+
+    <article class="panel">
+      <div class="heading">
+        <h2>Mes commandes</h2>
+        <button (click)="refresh()">Actualiser</button>
+      </div>
+
+      @for (booking of bookings(); track booking.id) {
+        <div class="item">
+          <h3>{{ booking.eventTitle }}</h3>
+          <p>Réservation #{{ booking.id }}</p>
+          <p>Places : {{ booking.quantity }}</p>
+          <p>Total           <p>Total           <p>Total           <p>       <p>Statut : <strong>{{ booking.status }}</strong></p>
+
+          @if (booking.status === 'PENDING') {
+            <p>Expiration : {{ booking.expiresAt | date:'dd/MM/yyyy HH:mm:ss' }}</p>
+
+            <div class="actions">
+              <button [disabled]="busy()" (click)="pay(booking, true)">
+                Simuler un paiement réussi
+              </button>
+
+              <button class="s              <button class="s              <button class="s  ay(booking, false)">
+                Simuler un paiement refusé
+              </button>
+
+              <button class="danger" [disabled]="busy()"
+                      (click)="cancel(booking)">
+                Annuler
+              </button>
+            </div>
+          }
+        </div>
+      } @empty {
+        <p>Aucune réservation.</p>
+      }
+    </article>
+
+    <article class="panel">
+      <h2>Mes billets</h2>
+
+      @for (ticket of tickets(); track ticket.id) {
+        <div class="ticket">
+          <h3>Billet #{{ ticket.id }}</h3>
+          <p>Réservation : {{ ticket.bookingId }}</p>
+          <p>Événement : {{ ticket.eventId }}</p>
+          <p>Statut : {{ ticket.status }}</p>
+          @if (ticket.validUntil) {
+            <p>Valable jusqu'au : {{ ticket.validUntil | date:'dd/MM/yyyy HH:mm' }}</p>
+          }
+        </div>
+      } @empty {
+        <p>Aucun billet disponible.</p>
+      }
+    </article>
+  }
+</section>
