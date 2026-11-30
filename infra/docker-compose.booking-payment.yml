@@ -1,0 +1,65 @@
+services:
+  booking-service:
+    environment:
+      SPRING_CONFIG_IMPORT: configserver:http://config-server:8888
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/ticketflow_booking
+      SPRING_DATASOURCE_USERNAME: ticketflow_booking
+      SPRING_DATASOURCE_PASSWORD: ${BOOKING_DB_PASSWORD:?Booking password required}
+      SPRING_DATASOURCE_DRIVER_CLASS_NAME: org.postgresql.Driver
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+
+      KEYCLOAK_ISSUER_URI: http://localhost:8180/realms/ticketflow
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/ticketflow/protocol/openid-connect/certs
+
+      CUSTOMER_SERVICE_URL: http://customer-service:8081
+      EVENT_SERVICE_URL: http://event-service:8082
+
+      BOOKING_CLIENT_ID: ticketflow-booking-service
+      BOOKING_CLIENT_SECRET: ${BOOKING_CLIENT_SECRET:?Booking client secret required}
+      BOOKING_TOKEN_URL: http://keycloak:8080/realms/ticketflow/protocol/openid-connect/token
+
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      customer-service:
+        condition: service_healthy
+      event-service:
+        condition: service_healthy
+
+  payment-service:
+    build:
+      context: ..
+      dockerfile: services/payment-service/Dockerfile
+
+    ports:
+      - "127.0.0.1:8084:8084"
+
+    environment:
+      SERVER_PORT: 8084
+
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/ticketflow_payment
+      SPRING_DATASOURCE_USERNAME: ticketflow_payment
+      PAYMENT_DB_PASSWORD: ${PAYMENT_DB_PASSWORD:?Payment password required}
+      SPRING_JPA_HIBERNATE_DDL_AUTO: validate
+      SPRING_FLYWAY_ENABLED: "true"
+
+      BOOKING_SERVICE_URL: http://booking-service:8083
+
+      KEYCLOAK_ISSUER_URI: http://localhost:8180/realms/ticketflow
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/ticketflow/protocol/openid-connect/certs
+
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+
+      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx256m"
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      booking-service:
+        condition: service_healthy

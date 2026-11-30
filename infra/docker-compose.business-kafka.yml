@@ -1,0 +1,12 @@
+services:
+  ticket-service:
+    environment:
+      TICKETFLOW_TICKET_BUSINESS_ENABLED: "true"
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+
+  notification-service:
+    environment:
+      TICKETFLOW_NOTIFICATION_INGRESS: business
+      TICKETFLOW_NOTIFICATION_BUSINESS_ENABLED: "true"
+      TICKETFLOW_NOTIFICATION_FAILURE_AUTHORITY: payment
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092

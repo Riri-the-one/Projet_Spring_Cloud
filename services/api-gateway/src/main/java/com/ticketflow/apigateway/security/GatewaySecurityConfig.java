@@ -102,6 +102,8 @@ public class GatewaySecurityConfig {
                     exchanges.pathMatchers(HttpMethod.POST, "/api/tickets/*/validity").hasAnyRole("CUSTOMER", "ADMIN");
                     exchanges.pathMatchers(HttpMethod.GET, "/api/notifications/me", "/api/notifications/{id:[0-9a-fA-F-]+}")
                             .hasAnyRole("CUSTOMER", "ADMIN");
+                    exchanges.pathMatchers(HttpMethod.POST, "/api/payments", "/api/payments/")
+                            .hasRole("CUSTOMER");
                     exchanges.anyExchange().denyAll();
                 })
                 .oauth2ResourceServer(oauth -> oauth.jwt(jwt -> jwt.jwtAuthenticationConverter(token -> {
@@ -123,7 +125,7 @@ public class GatewaySecurityConfig {
         CorsConfiguration configuration = new CorsConfiguration();
         configuration.setAllowedOrigins(origins);
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
-        configuration.setAllowedHeaders(List.of("Authorization", "Content-Type"));
+        configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", "Idempotency-Key"));
         configuration.setExposedHeaders(List.of("Location", "X-Served-By"));
         configuration.setAllowCredentials(false);
         configuration.setMaxAge(600L);
