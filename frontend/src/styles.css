@@ -1,33 +1,104 @@
-* {
-  box-sizing: border-box;
+:root {
+  color-scheme: dark;
+  --bg: #0d0b19;
+  --surface: #171326;
+  --surface-raised: #211a35;
+  --line: #302842;
+  --text: #f5f1fc;
+  --muted: #b8afca;
+  --accent: #8b5cf6;
+  --accent-hover: #a78bfa;
+  --accent-text: #c4b5fd;
+  --green: #6ee7b7;
+  --danger: #fda4af;
+  --radius: 14px;
 }
 
+* { box-sizing: border-box; }
+html { min-height: 100%; scroll-behavior: smooth; }
 body {
   margin: 0;
-  background: #f5f7fb;
-  color: #19243a;
-  font: 1rem/1.5 system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  font: 1rem/1.6 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
-
-app-root > header {
-  padding: 1rem clamp(1rem, 4vw, 3rem);
-  background: #14213d;
-  color: #fff;
-  font-size: 1.25rem;
-  font-weight: 700;
-}
-
+app-root { display: block; min-height: 100vh; }
 app-root > main {
-  max-width: 64rem;
+  max-width: 76rem;
   margin: 0 auto;
-  padding: clamp(1rem, 4vw, 2.5rem);
+  padding: clamp(1.25rem, 4vw, 3rem) clamp(1rem, 4vw, 2.5rem) 4rem;
 }
-
-a {
-  color: #2149a8;
+h1, h2, h3, p { margin: 0; }
+h1, h2, h3 { line-height: 1.2; letter-spacing: -.025em; }
+a { color: var(--accent-text); text-decoration: none; }
+a:hover { color: var(--text); }
+button, input, textarea, select { font: inherit; }
+button, .tf-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .45rem;
+  padding: .65rem 1.15rem;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  color: white;
+  background: #6d3bd4;
+  font-weight: 650;
+  cursor: pointer;
+  text-decoration: none;
+  line-height: 1.4;
+  transition: background .18s, border-color .18s;
 }
-
-button,
-input {
-  font: inherit;
-}/* You can add global styles to this file, and also import other style files */
+button:hover:not(:disabled), .tf-button:hover { background: #7c48e6; color: white; }
+button:disabled { opacity: .48; cursor: not-allowed; }
+.tf-secondary { background: var(--surface-raised); color: var(--text); border-color: var(--line); }
+.tf-secondary:hover:not(:disabled) { background: #312449; }
+input:not([type="checkbox"]):not([type="radio"]), textarea, select {
+  color: var(--text);
+  min-width: 0;
+  width: 100%;
+  padding: .7rem .85rem;
+  background: #100d1e;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+input::placeholder, textarea::placeholder { color: #9c93ad; }
+:where(a, button, input, textarea, select):focus-visible { outline: 2px solid var(--accent-hover); outline-offset: 3px; }
+.tf-state {
+  padding: 2rem 1.2rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  color: var(--muted);
+  text-align: center;
+}
+.tf-error { color: var(--danger); border-color: #71394d; }
+.tf-success { color: var(--green); }
+.tf-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: .25rem .65rem;
+  background: #2e214d;
+  color: var(--accent-text);
+  border: 1px solid #46346d;
+  border-radius: 6px;
+  font-size: .76rem;
+  font-weight: 650;
+  line-height: 1.45;
+}
+.tf-event-visual {
+  background-image: linear-gradient(110deg, #22173ceb, #331e6070), url("/images/concert.jpg");
+  background-color: #372453;
+  background-position: center;
+  background-size: cover;
+}
+.tf-event-visual[data-category="SPORT"] {
+  background-image: linear-gradient(110deg, #170e3280, #20163a55), url("/images/sport.jpg");
+}
+.tf-event-visual[data-category="SPECTACLE"], .tf-event-visual[data-category="CONFERENCE"] {
+  background-image: linear-gradient(110deg, #170e3270, #321a5b55), url("/images/scene.jpg");
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { transition: none !important; }
+}

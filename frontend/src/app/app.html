@@ -1,17 +1,26 @@
-<header>
-  <span>TicketFlow</span>
+<header class="site-header">
+  <div class="header-inner">
+    <a routerLink="/events" class="brand" aria-label="TicketFlow – accueil">
+      <span class="brand-mark" aria-hidden="true">T</span>
+      <span>Ticket<span class="brand-accent">Flow</span></span>
+    </a>
 
-  @if (auth.authenticated()) {
-    <span>Connecté</span>
+    <nav class="site-nav" aria-label="Navigation principale">
+      <a routerLink="/events" routerLinkActive="active">Événements</a>
+      @if (auth.authenticated() && auth.canManageEvents()) {
+        <a routerLink="/organizer/events" routerLinkActive="active">Espace organisateur</a>
+      }
+    </nav>
 
-    @if (auth.canManageEvents()) {
-      <a routerLink="/organizer/events">Espace organisateur</a>
-    }
-
-    <button type="button" (click)="auth.logout()">Se déconnecter</button>
-  } @else {
-    <button type="button" (click)="auth.login()">Se connecter</button>
-  }
+    <div class="account">
+      @if (auth.authenticated()) {
+        <span class="connected"><span aria-hidden="true"></span>Connecté</span>
+        <button type="button" class="tf-secondary" (click)="auth.logout()">Se déconnecter</button>
+      } @else {
+        <button type="button" (click)="auth.login()">Se connecter</button>
+      }
+    </div>
+  </div>
 </header>
 
 <main>

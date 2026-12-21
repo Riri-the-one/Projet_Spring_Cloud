@@ -1,39 +1,63 @@
-<h1>Événements</h1>
-<form (submit)="$event.preventDefault(); search(keyword.value)">
-  <label for="event-search">Titre de l’événement</label>
-  <input id="event-search" type="search" #keyword />
-  <button type="submit" [disabled]="loading()">Rechercher</button>
-</form>
+<section class="catalog-hero" aria-labelledby="catalog-title">
+  <div class="hero-content">
+    <h1 id="catalog-title">Des événements.<br> <span>Des moments à vivre.</span></h1>
+    <p>Retrouve les concerts, spectacles, rencontres sportives et autres événements à venir.</p>
+    <form class="search-form" (submit)="$event.preventDefault(); search(keyword.value)">
+      <label for="event-search">Rechercher un événement</label>
+      <div class="search-row">
+        <input id="event-search" type="search" #keyword placeholder="Nom de l’événement" />
+        <button type="submit" [disabled]="loading()">Rechercher</button>
+      </div>
+    </form>
+  </div>
+</section>
 
-@if (loading()) {
-  <p role="status">Chargement des événements…</p>
-} @else if (error()) {
-  <p role="alert">{{ error() }}</p>
-} @else {
-  <ul>
-    @for (event of events(); track event.id) {
-      <li>
-        <h2>
-          <a [routerLink]="['/events', event.id]">{{ event.title }}</a>
-        </h2>
-        <p>{{ event.venue }}</p>
-        <p>Prix : {{ event.price }}</p>
-      </li>
-    } @empty {
-      <li>Aucun événement publié.</li>
+<section class="catalog-section" aria-labelledby="events-title">
+  <div class="section-heading">
+    <h2 id="events-title">Événements à découvrir</h2>
+    @if (!loading() && !error() && events().length) {
+      <span class="result-count">{{ events().length }} sur cette page</span>
     }
-  </ul>
-}
-@if (!loading() && !error() && totalPages() > 1) {
-  <nav aria-label="Pagination des événements">
-    <button type="button" (click)="loadPage(page() - 1)" [disabled]="page() === 0">
-      Précédent
-    </button>
+  </div>
 
-    <span>Page {{ page() + 1 }} sur {{ totalPages() }}</span>
-
-    <button type="button" (click)="loadPage(page() + 1)" [disabled]="page() + 1 >= totalPages()">
-      Suivant
-    </button>
-  </nav>
-}
+  @if (loading()) {
+    <p class="tf-state" role="status">Chargement des événements…</p>
+  } @else if (error()) {
+    <div class="tf-state tf-error" role="alert">
+      <p>{{ error() }}</p>
+      <button type="button" class="tf-secondary" (click)="search(keyword.value)">Réessayer</button>
+    </div>
+  } @else {
+    <div class="event-grid">
+      @for (event of events(); track event.id) {
+        <article class="event-card">
+          <div class="event-cover tf-event-visual" [attr.data-category]="event.categorie">
+            <span class="tf-tag">{{ categoryLabel(event.categorie) }}</span>
+          </div>
+          <div class="card-content">
+            <h3><a [routerLink]="['/events', event.id]">{{ event.title }}</a></h3>
+            <div class="event-meta">
+              @if (event.startsAt) {
+                <p><span class="meta-name">Date</span>{{ event.startsAt | date:'dd/MM/yyyy · HH:mm' }}</p>
+              }
+              <p><span class="meta-name">Lieu</span>{{ event.venue }}</p>
+            </div>
+            <div class="card-footer">
+              <div class="price"><span>Tarif</span><strong>{{ event.price === 0 ? 'Gratuit' : event.price }}</strong></div>
+              <a class="tf-button card-link" [routerLink]="['/events', event.id]">Voir détails <span aria-hidden="true">→</span></a>
+            </div>
+          </div>
+        </article>
+      } @empty {
+        <p class="tf-state empty">Aucun événement trouvé.</p>
+      }
+    </div>
+  }
+  @if (!loading() && !error() && totalPages() > 1) {
+    <nav class="pagination" aria-label="Pagination des événements">
+      <button type="button" class="tf-secondary" (click)="loadPage(page() - 1)" [disabled]="page() === 0">Précédent</button>
+      <span>Page {{ page() + 1 }} sur {{ totalPages() }}</span>
+      <button type="button" class="tf-secondary" (click)="loadPage(page() + 1)" [disabled]="page() + 1 >= totalPages()">Suivant</button>
+    </nav>
+  }
+</section>
