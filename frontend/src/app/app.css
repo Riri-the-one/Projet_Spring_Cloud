@@ -22,3 +22,8 @@ header button {
 header button:hover {
   background: rgb(255 255 255 / 15%);
 }
+
+header a {
+  color: #dbeafe;
+  text-underline-offset: 0.2em;
+}
