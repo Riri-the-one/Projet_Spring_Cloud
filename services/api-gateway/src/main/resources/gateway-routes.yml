@@ -26,7 +26,7 @@ spring:
               predicates:
                 - Path=/api/bookings/**
             - id: payment-service
-              uri: http://payment-service:8084
+              uri: ${PAYMENT_SERVICE_URL:http://localhost:8086}
               predicates:
                 - Path=/api/payments/**
             - id: ticket-reads

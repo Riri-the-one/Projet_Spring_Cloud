@@ -36,7 +36,12 @@ export class CustomerSpace implements OnInit {
 
   readonly bookings = signal<Booking[]>([]);
   readonly tickets = signal<Ticket[]>([]);
-  readonly message  readonly message  readonly message  readonly mreadonly busy = signal(false);
+  readonly message = signal('');
+  readonly error = signal('');
+  readonly busy = signal(false);
+
+  readonly profile = signal<'loading' | 'missing' | 'ready' | 'error'>('loading');
+  readonly customer = { firstName: '', lastName: '', email: '' };
 
   eventId: number | null = null;
   quantity = 1;
@@ -46,23 +51,59 @@ export class CustomerSpace implements OnInit {
   ngOnInit(): void {
     const id = Number(this.route.snapshot.queryParamMap.get('eventId'));
     if (id > 0) this.eventId = id;
-    if (this.auth.authenticated()) this.refresh();
+    if (this.auth.authenticated()) this.loadProfile();
+  }
+
+  loadProfile(): void {
+    this.error.set('');
+    this.profile.set('loading');
+    this.http.get('/api/customers/me').subscribe({
+      next: () => {
+        this.profile.set('ready');
+        this.refresh();
+      },
+      error: e => {
+        if (e.status === 404) {
+          this.profile.set('missing');
+          return;
+        }
+        this.profile.set('error');
+        this.showError(e);
+      },
+    });
+  }
+
+  createProfile(): void {
+    if (this.busy()) return;
+    this.start();
+    this.http.post('/api/customers', this.customer).subscribe({
+      next: () => {
+        this.profile.set('ready');
+        this.finish('Profil créé. Vous pouvez réserver.');
+      },
+      error: e => {
+        this.showError(e);
+        if (e.status === 409) this.error.set('Profil ou adresse e-mail déjà utilisé.');
+      },
+    });
   }
 
   refresh(): void {
+    this.error.set('');
     this.http.get<Booking[]>('/api/bookings').subscribe({
       next: data => this.bookings.set(data),
-      error: e => this.showError(e),
+      error: e => this.showError(e, false),
     });
 
     this.http.get<Ticket[]>('/api/tickets/me').subscribe({
       next: data => this.tickets.set(data),
-      error: e => this.showError(e),
+      error: e => this.showError(e, false),
     });
   }
 
   reserve(): void {
-    if (this.busy()    if (this.busy()    if (this.busy()    r.isInteger(this.eventId) ||
+    if (this.busy()) return;
+    if (this.eventId === null || !Number.isInteger(this.eventId) ||
         this.eventId < 1 || !Number.isInteger(this.quantity) ||
         this.quantity < 1 || this.quantity > 10) {
       this.error.set('Veuillez vérifier l’événement et la quantité.');
@@ -73,8 +114,7 @@ export class CustomerSpace implements OnInit {
       eventId: this.eventId,
       quantity: this.quantity,
     };
-    };
-uantity: this.quantitringify(body);
+    const payload = JSON.stringify(body);
     if (payload !== this.bookingPayload || !this.bookingKey) {
       this.bookingKey = crypto.randomUUID();
       this.bookingPayload = payload;
@@ -133,8 +173,8 @@ uantity: this.quantitringify(body);
     this.refresh();
   }
 
-  private showError(e: any): void {
-    this.busy.set(false);
+  private showError(e: { status: number }, endAction = true): void {
+    if (endAction) this.busy.set(false);
     this.error.set(
       e.status === 401 ? 'Veuillez vous connecter.' :
       e.status === 403 ? 'Accès réservé aux clients autorisés.' :

@@ -1,4 +1,8 @@
 services:
+  api-gateway:
+    environment:
+      PAYMENT_SERVICE_URL: http://payment-service:8084
+
   booking-service:
     environment:
       SPRING_CONFIG_IMPORT: configserver:http://config-server:8888
@@ -36,7 +40,7 @@ services:
       dockerfile: services/payment-service/Dockerfile
 
     ports:
-      - "127.0.0.1:8084:8084"
+      - "127.0.0.1:${TICKETFLOW_PAYMENT_PORT:-8086}:8084"
 
     environment:
       SERVER_PORT: 8084

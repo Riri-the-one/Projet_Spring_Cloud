@@ -43,4 +43,4 @@ booking:
     url: ${BOOKING_SERVICE_URL:http://localhost:8083}
 
 server:
-  port: 8084
+  port: ${SERVER_PORT:8086}

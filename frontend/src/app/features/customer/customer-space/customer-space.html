@@ -14,6 +14,20 @@
       <p class="error" role="alert">{{ error() }}</p>
     }
 
+    @if (profile() === 'loading') {
+      <p role="status">Chargement du profil…</p>
+    } @else if (profile() === 'error') {
+      <button (click)="loadProfile()">Réessayer</button>
+    } @else if (profile() === 'missing') {
+      <form class="panel" #form="ngForm" (ngSubmit)="createProfile()">
+        <h2>Créer mon profil client</h2>
+        <p>Renseignez vos coordonnées pour votre première réservation.</p>
+        <label>Prénom<input name="firstName" autocomplete="given-name" required [(ngModel)]="customer.firstName"></label>
+        <label>Nom<input name="lastName" autocomplete="family-name" required [(ngModel)]="customer.lastName"></label>
+        <label>E-mail<input name="email" type="email" autocomplete="email" required email [(ngModel)]="customer.email"></label>
+        <button [disabled]="busy() || form.invalid">Créer mon profil</button>
+      </form>
+    } @else {
     <article class="panel">
       <h2>Nouvelle réservation</h2>
 
@@ -31,7 +45,7 @@
     <article class="panel">
       <div class="heading">
         <h2>Mes commandes</h2>
-        <button (click)="refresh()">Actualiser</button>
+        <button [disabled]="busy()" (click)="refresh()">Actualiser</button>
       </div>
 
       @for (booking of bookings(); track booking.id) {
@@ -39,7 +53,8 @@
           <h3>{{ booking.eventTitle }}</h3>
           <p>Réservation #{{ booking.id }}</p>
           <p>Places : {{ booking.quantity }}</p>
-          <p>Total           <p>Total           <p>Total           <p>       <p>Statut : <strong>{{ booking.status }}</strong></p>
+          <p>Total : {{ booking.totalPrice | number:"1.2-2" }}</p>
+          <p>Statut : <strong>{{ booking.status }}</strong></p>
 
           @if (booking.status === 'PENDING') {
             <p>Expiration : {{ booking.expiresAt | date:'dd/MM/yyyy HH:mm:ss' }}</p>
@@ -49,7 +64,7 @@
                 Simuler un paiement réussi
               </button>
 
-              <button class="s              <button class="s              <button class="s  ay(booking, false)">
+              <button class="secondary" [disabled]="busy()" (click)="pay(booking, false)">
                 Simuler un paiement refusé
               </button>
 
@@ -82,5 +97,6 @@
         <p>Aucun billet disponible.</p>
       }
     </article>
+    }
   }
 </section>
