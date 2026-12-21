@@ -1,26 +1,64 @@
-
-<a routerLink="/events">← Retour au catalogue</a>
+<a routerLink="/events" class="back-link">
+  ← Retour aux événements
+</a>
 
 @if (loading()) {
-<p role="status">Chargement de l’événement…</p>
+  <p class="tf-state" role="status">
+    Chargement de l’événement…
+  </p>
 } @else if (error()) {
-<p role="alert">{{ error() }}</p>
+  <p class="tf-state tf-error" role="alert">
+    {{ error() }}
+  </p>
 } @else if (event(); as details) {
-<h1>{{ details.title }}</h1>
+  <article class="detail">
 
-<p>{{ details.description }}</p>
+    <div class="detail-cover tf-event-visual"
+         [attr.data-category]="details.categorie">
 
-<p>📍 Lieu : {{ details.venue }}</p>
+      <span class="tf-tag">
+        {{ categoryLabel(details.categorie) }}
+      </span>
 
-<p>📅 Date : {{ details.startsAt | date:'dd/MM/yyyy HH:mm' }}</p>
+      <h1>{{ details.title }}</h1>
+    </div>
 
-<p>💰 Prix : {{ details.price }}</p>
+    <div class="detail-body">
 
-<a
-  [routerLink]="['/client/reservations/new']"
-  [queryParams]="{ eventId: details.id }"
-  class="booking-button"
->
-  🎟️ Réserver des places
-</a>
+      <section class="description">
+        <h2>À propos de l’événement</h2>
+        <p>{{ details.description || 'Description non disponible.' }}</p>
+      </section>
+
+      <aside class="information">
+        <h2>Informations pratiques</h2>
+
+        <dl>
+          <div>
+            <dt>Date et heure</dt>
+            <dd>{{ details.startsAt | date:'dd/MM/yyyy · HH:mm' }}</dd>
+          </div>
+
+          <div>
+            <dt>Lieu</dt>
+            <dd>{{ details.venue }}</dd>
+          </div>
+
+          <div class="tariff">
+            <dt>Tarif</dt>
+            <dd>{{ details.price === 0 ? 'Gratuit' : details.price }}</dd>
+          </div>
+        </dl>
+
+        <a
+          [routerLink]="['/client/reservations/new']"
+          [queryParams]="{ eventId: details.id }"
+          class="tf-button booking-button"
+        >
+          Réserver des places
+        </a>
+
+      </aside>
+    </div>
+  </article>
 }

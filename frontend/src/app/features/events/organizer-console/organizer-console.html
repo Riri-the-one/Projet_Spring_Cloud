@@ -1,96 +1,111 @@
-<h1>Espace organisateur</h1>
-<h2>{{ editingEvent() ? 'Modifier un événement' : 'Créer un événement' }}</h2>
+<header class="page-heading">
+  <div>
+    <h1>Espace organisateur</h1>
+    <p>Crée et gère tes événements depuis un seul endroit.</p>
+  </div>
+</header>
 
-<form #eventForm (submit)="create($event, eventForm)">
-  <p>
-    <label for="event-title">Titre</label>
-    <input id="event-title" name="title" required maxlength="150"
-           [value]="editingEvent()?.title ?? ''">
-  </p>
+<div class="workspace">
+  <section class="panel" aria-labelledby="form-heading">
+    <h2 id="form-heading">{{ editingEvent() ? 'Modifier un événement' : 'Créer un événement' }}</h2>
 
-  <p>
-    <label for="event-description">Description</label>
-    <textarea id="event-description" name="description" maxlength="2000"
-              [value]="editingEvent()?.description ?? ''"></textarea>
-  </p>
+    <form #eventForm (submit)="create($event, eventForm)">
+      <div class="field full">
+        <label for="event-title">Titre</label>
+        <input id="event-title" name="title" required maxlength="150"
+               placeholder="Nom de l’événement" [value]="editingEvent()?.title ?? ''">
+      </div>
 
-  <p>
-    <label for="event-venue">Lieu</label>
-    <input id="event-venue" name="venue" required maxlength="255"
-           [value]="editingEvent()?.venue ?? ''">
-  </p>
+      <div class="field full">
+        <label for="event-description">Description</label>
+        <textarea id="event-description" name="description" maxlength="2000" rows="4"
+                  placeholder="Présente ton événement..." [value]="editingEvent()?.description ?? ''"></textarea>
+      </div>
 
-  <p>
-    <label for="event-start">Date et heure</label>
-    <input id="event-start" name="startsAt" type="datetime-local" required
-           [value]="editingEvent() ? localDateTime(editingEvent()!.startsAt) : ''">
-  </p>
+      <div class="field full">
+        <label for="event-venue">Lieu</label>
+        <input id="event-venue" name="venue" required maxlength="255"
+               placeholder="Lieu de l’événement" [value]="editingEvent()?.venue ?? ''">
+      </div>
 
-  <p>
-    <label for="event-price">Prix</label>
-    <input id="event-price" name="price" type="number" min="0" step="0.01" required
-           [value]="editingEvent()?.price ?? ''">
-  </p>
+      <div class="field full">
+        <label for="event-start">Date et heure</label>
+        <input id="event-start" name="startsAt" type="datetime-local" required
+               [value]="editingEvent() ? localDateTime(editingEvent()!.startsAt) : ''">
+      </div>
 
-  <p>
-    <label for="event-capacity">Nombre de places</label>
-    <input id="event-capacity" name="capacity" type="number" min="1" step="1" required
-           [value]="editingEvent()?.capacity ?? ''">
-  </p>
+      <div class="field">
+        <label for="event-price">Prix</label>
+        <input id="event-price" name="price" type="number" min="0" step="0.01" required
+               [value]="editingEvent()?.price ?? ''">
+      </div>
 
-  <button type="submit" [disabled]="saving()">
-    {{ editingEvent() ? 'Enregistrer' : 'Créer le brouillon' }}
-  </button>
-</form>
+      <div class="field">
+        <label for="event-capacity">Nombre de places</label>
+        <input id="event-capacity" name="capacity" type="number" min="1" step="1" required
+               [value]="editingEvent()?.capacity ?? ''">
+      </div>
 
-@if (error()) {
-  <p role="alert">{{ error() }}</p>
-}
+      <div class="form-actions full">
+        <button type="submit" [disabled]="saving()">
+          {{ saving() ? 'Traitement en cours…' : editingEvent() ? 'Enregistrer' : 'Créer le brouillon' }}
+        </button>
+      </div>
+    </form>
 
-@if (createdEvent(); as event) {
-  <p role="status">{{ event.title }} — ID {{ event.id }} — {{ event.status }}</p>
+    @if (error()) {
+      <p class="tf-state tf-error feedback" role="alert">{{ error() }}</p>
+    }
 
-  @if (event.status === 'DRAFT') {
-    <button type="button" (click)="publish(event.id)" [disabled]="saving()">
-      Publier
-    </button>
-  } @else if (event.status === 'PUBLISHED') {
-    <button type="button" (click)="close(event.id)" [disabled]="saving()">
-      Fermer l’événement
-    </button>
-  }
-}
+    @if (createdEvent(); as event) {
+      <div class="feedback saved">
+        <p class="tf-success" role="status">{{ event.title }} — ID {{ event.id }} — {{ statusLabel(event.status) }}</p>
+        @if (event.status === 'DRAFT') {
+          <button type="button" (click)="publish(event.id)" [disabled]="saving()">Publier</button>
+        } @else if (event.status === 'PUBLISHED') {
+          <button type="button" class="tf-secondary" (click)="close(event.id)" [disabled]="saving()">Fermer l’événement</button>
+        }
+      </div>
+    }
+  </section>
 
-<section>
-  <h2>Mes événements</h2>
-
-  @if (myEventsLoading()) {
-    <p role="status">Chargement de tes événements…</p>
-  } @else if (myEventsError()) {
-    <p role="alert">{{ myEventsError() }}</p>
-  } @else {
-    <ul>
-      @for (event of myEvents(); track event.id) {
-        <li>
-          <span>{{ event.title }} — ID {{ event.id }} — {{ event.status }}</span>
-          @if (event.status !== 'CLOSED') {
-            <button type="button" (click)="edit(event)" [disabled]="saving()">
-              Modifier
-            </button>
-          }
-          @if (event.status === 'DRAFT') {
-            <button type="button" (click)="publish(event.id)" [disabled]="saving()">
-              Publier
-            </button>
-          } @else if (event.status === 'PUBLISHED') {
-            <button type="button" (click)="close(event.id)" [disabled]="saving()">
-              Fermer l’événement
-            </button>
-          }
-        </li>
-      } @empty {
-        <li>Tu n’as pas encore créé d’événement.</li>
+  <section class="panel events-panel" aria-labelledby="owned-heading">
+    <div class="list-heading">
+      <h2 id="owned-heading">Mes événements</h2>
+      @if (!myEventsLoading() && !myEventsError()) {
+        <span>{{ myEvents().length }}</span>
       }
-    </ul>
-  }
-</section>
+    </div>
+
+    @if (myEventsLoading()) {
+      <p class="tf-state" role="status">Chargement de tes événements…</p>
+    } @else if (myEventsError()) {
+      <p class="tf-state tf-error" role="alert">{{ myEventsError() }}</p>
+    } @else {
+      <ul class="owned-events">
+        @for (event of myEvents(); track event.id) {
+          <li class="owned-card" [class.editing]="editingEvent()?.id === event.id">
+            <div class="owned-top">
+              <h3>{{ event.title }}</h3>
+              <span class="tf-tag status" [attr.data-status]="event.status">{{ statusLabel(event.status) }}</span>
+            </div>
+            <p class="event-info">{{ event.venue }} · {{ event.startsAt | date:'dd/MM/yyyy · HH:mm' }}</p>
+            <p class="event-info">{{ event.capacity }} places · Tarif : {{ event.price === 0 ? 'Gratuit' : event.price }} · ID {{ event.id }}</p>
+            @if (event.status !== 'CLOSED') {
+              <div class="list-actions">
+                <button type="button" class="tf-secondary" (click)="edit(event)" [disabled]="saving()">Modifier</button>
+                @if (event.status === 'DRAFT') {
+                  <button type="button" (click)="publish(event.id)" [disabled]="saving()">Publier</button>
+                } @else if (event.status === 'PUBLISHED') {
+                  <button type="button" class="tf-secondary close-button" (click)="close(event.id)" [disabled]="saving()">Fermer l’événement</button>
+                }
+              </div>
+            }
+          </li>
+        } @empty {
+          <li class="tf-state">Tu n’as pas encore créé d’événement.</li>
+        }
+      </ul>
+    }
+  </section>
+</div>
