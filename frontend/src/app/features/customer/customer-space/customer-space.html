@@ -5,7 +5,11 @@
 
   @if (!auth.authenticated()) {
     <button (click)="auth.login()">Se connecter</button>
+  } @else if (!auth.isCustomer()) {
+    <p class="error" role="alert">{{ auth.username() }} — Cette session ne possède pas le rôle CUSTOMER.</p>
+    <button (click)="auth.changeAccount()">Changer de compte</button>
   } @else {
+    <p>{{ auth.username() }} · CUSTOMER</p>
     @if (message()) {
       <p class="success" role="status">{{ message() }}</p>
     }

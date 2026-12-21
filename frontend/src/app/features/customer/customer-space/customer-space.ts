@@ -51,7 +51,7 @@ export class CustomerSpace implements OnInit {
   ngOnInit(): void {
     const id = Number(this.route.snapshot.queryParamMap.get('eventId'));
     if (id > 0) this.eventId = id;
-    if (this.auth.authenticated()) this.loadProfile();
+    if (this.auth.isCustomer()) this.loadProfile();
   }
 
   loadProfile(): void {

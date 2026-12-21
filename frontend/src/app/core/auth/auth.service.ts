@@ -20,6 +20,10 @@ export class AuthService {
     });
 
     this.authenticated.set(authenticated);
+    if (sessionStorage.getItem('ticketflow.switchAccount')) {
+      sessionStorage.removeItem('ticketflow.switchAccount');
+      if (!authenticated) await this.login();
+    }
   }
 
   login(): Promise<void> {
@@ -27,6 +31,19 @@ export class AuthService {
       redirectUri: `${window.location.origin}/`,
     });
   }
+  username(): string {
+    return this.keycloak.tokenParsed?.['preferred_username'] ?? 'Compte connecté';
+  }
+
+  isCustomer(): boolean {
+    return this.authenticated() && this.keycloak.hasRealmRole('CUSTOMER');
+  }
+
+  changeAccount(): Promise<void> {
+    sessionStorage.setItem('ticketflow.switchAccount', '1');
+    return this.logout();
+  }
+
   logout(): Promise<void> {
     return this.keycloak.logout({
       redirectUri: `${window.location.origin}/`,
