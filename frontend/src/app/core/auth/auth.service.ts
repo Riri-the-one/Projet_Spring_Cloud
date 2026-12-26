@@ -8,6 +8,7 @@ export class AuthService {
   readonly authenticated = signal(false);
 
   async init(): Promise<void> {
+    this.rememberPage();
     const authenticated = await this.keycloak.init({
       onLoad: 'check-sso',
       pkceMethod: 'S256',
@@ -16,13 +17,25 @@ export class AuthService {
     });
 
     this.authenticated.set(authenticated);
+    const target = sessionStorage.getItem('ticketflow.clientPage');
+    sessionStorage.removeItem('ticketflow.clientPage');
+    if (target && /^\/(customer|client|events)([/?]|$)/.test(target) && window.location.pathname === '/') {
+      history.replaceState(history.state, '', target);
+    }
     if (sessionStorage.getItem('ticketflow.switchAccount')) {
       sessionStorage.removeItem('ticketflow.switchAccount');
       if (!authenticated) await this.login();
     }
   }
 
+  private rememberPage(): void {
+    if (/^\/(customer|client|events)([/?]|$)/.test(location.pathname)) {
+      sessionStorage.setItem('ticketflow.clientPage', location.pathname + location.search);
+    }
+  }
+
   login(): Promise<void> {
+    this.rememberPage();
     return this.keycloak.login({
       redirectUri: `${window.location.origin}/`,
     });

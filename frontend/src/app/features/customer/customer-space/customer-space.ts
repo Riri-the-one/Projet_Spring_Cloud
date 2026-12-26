@@ -1,9 +1,9 @@
 import { forkJoin, catchError, of, Subscription } from 'rxjs';
-import { Component, computed, inject, signal, OnInit } from '@angular/core';
+import { Component, computed, Injectable, inject, signal, OnInit } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/auth/auth.service';
 
 import { TicketPass, Ticket, TicketEvents } from './ticket-pass';
@@ -19,6 +19,13 @@ interface Booking {
   expiresAt: string;
 }
 
+interface SelectedEvent { title: string; price: number; venue: string; startsAt: string }
+
+@Injectable({providedIn: 'root'})
+class PaymentSession {
+  readonly results = signal<Record<number, string>>({});
+}
+
 @Component({
   selector: 'app-customer-space',
   providers: [TicketEvents],
@@ -29,6 +36,10 @@ interface Booking {
 export class CustomerSpace implements OnInit {
   private readonly http = inject(HttpClient);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  readonly page = this.route.snapshot.data['page'];
+  readonly heading = this.route.snapshot.title?.split(' – ')[1];
+  readonly selected = signal<SelectedEvent | null>(null);
   readonly auth = inject(AuthService);
 
   readonly holder = signal('');
@@ -74,7 +85,7 @@ export class CustomerSpace implements OnInit {
   readonly message = signal('');
   readonly error = signal('');
   readonly refreshInfo = signal('');
-  readonly payments = signal<Record<number, string>>({});
+  readonly payments = inject(PaymentSession).results;
   private refreshRequest?: Subscription;
   private timer?: ReturnType<typeof setTimeout>;
 
@@ -95,15 +106,23 @@ export class CustomerSpace implements OnInit {
 
   ngOnInit(): void {
     const id = Number(this.route.snapshot.queryParamMap.get('eventId'));
-    if (id > 0) this.eventId = id;
+    if (this.page === 'new' && Number.isSafeInteger(id) && id > 0) {
+      this.eventId = id;
+      this.http.get<SelectedEvent>('/api/events/' + id)
+        .subscribe({ next: event => this.selected.set(event), error: () => this.eventId = null });
+    }
+    if (this.page === 'orders' && Number.isSafeInteger(history.state?.created)) {
+      this.message.set('Réservation #' + history.state.created + ' créée.');
+    }
     if (this.auth.isCustomer()) this.loadProfile();
   }
 
   loadProfile(): void {
     this.error.set('');
     this.profile.set('loading');
-    this.http.get<{firstName: string; lastName: string}>('/api/customers/me').subscribe({
+    this.http.get<{firstName: string; lastName: string; email: string}>('/api/customers/me').subscribe({
       next: customer => {
+        this.customer.email = customer.email;
         this.holder.set(customer.firstName + ' ' + customer.lastName);
         this.profile.set('ready');
         this.refresh();
@@ -136,6 +155,7 @@ export class CustomerSpace implements OnInit {
   }
 
   refresh(attempt = 0): void {
+    if (this.page === 'profile' || this.page === 'new') return;
     clearTimeout(this.timer);
     this.refreshRequest?.unsubscribe();
     if (!attempt) this.error.set('');
@@ -194,7 +214,9 @@ export class CustomerSpace implements OnInit {
     }).subscribe({
       next: booking => {
         this.bookingKey = '';
-        this.finish('Réservation #' + booking.id + ' créée.');
+        void this.router.navigate(['/client/reservations'], {
+          replaceUrl: true, state: { created: booking.id }
+        });
       },
       error: e => this.showError(e),
     });

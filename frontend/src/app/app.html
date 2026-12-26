@@ -7,7 +7,11 @@
 
     <nav class="site-nav" aria-label="Navigation principale">
       <a routerLink="/events" routerLinkActive="active">Événements</a>
-      <a routerLink="/customer" routerLinkActive="active">Espace client</a>
+      @if (auth.isCustomer()) {
+        <a routerLink="/client/reservations" routerLinkActive="active">Mes réservations</a>
+        <a routerLink="/client/tickets" routerLinkActive="active">Mes billets</a>
+        <a routerLink="/client/profile" routerLinkActive="active">Mon profil</a>
+      }
       @if (auth.authenticated() && auth.canManageEvents()) {
         <a routerLink="/organizer/events" routerLinkActive="active">Espace organisateur</a>
       }

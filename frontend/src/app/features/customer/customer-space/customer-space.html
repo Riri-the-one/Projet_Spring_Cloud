@@ -1,7 +1,6 @@
 <section class="customer-page">
   <a routerLink="/events">← Retour au catalogue</a>
-  <h1>Mon espace client</h1>
-  <p>Réservez vos événements et retrouvez vos billets.</p>
+  <h1>{{ heading }}</h1>
 
   @if (!auth.authenticated()) {
     <button (click)="auth.login()">Se connecter</button>
@@ -9,7 +8,7 @@
     <p class="error" role="alert">{{ auth.username() }} — Cette session ne possède pas le rôle CUSTOMER.</p>
     <button (click)="auth.changeAccount()">Changer de compte</button>
   } @else {
-    <p>{{ auth.username() }} · CUSTOMER</p>
+
     @if (message()) {
       <p class="success" role="status">{{ message() }}</p>
     }
@@ -32,23 +31,35 @@
         <button [disabled]="busy() || form.invalid">Créer mon profil</button>
       </form>
     } @else {
-    <article class="panel">
-      <h2>Nouvelle réservation</h2>
-
-      <label>Identifiant de l'événement</label>
-      <input type="number" min="1" [(ngModel)]="eventId">
-
-      <label>Nombre de places</label>
-      <input type="number" min="1" max="10" [(ngModel)]="quantity">
-
-      <button [disabled]="busy()" (click)="reserve()">
-        Réserver
-      </button>
-    </article>
-
+    @if (page === 'profile') {
+      <article class="panel">
+        <h2>{{ holder() }}</h2>
+        <p>Compte · {{ auth.username() }}</p>
+        <p>E-mail · {{ customer.email }}</p>
+        <a routerLink="/client/reservations">Voir mes réservations →</a>
+      </article>
+    } @else if (page === 'new') {
+      <article class="panel">
+        @if (selected(); as event) {
+          <h2>{{ event.title }}</h2>
+          <p>{{ event.venue }} · {{ event.startsAt | date:'dd/MM/yyyy à HH:mm' }}</p>
+          <label>Nombre de places
+            <input type="number" min="1" max="10" [(ngModel)]="quantity">
+          </label>
+          @if (quantity >= 1 && quantity <= 10 && quantity % 1 === 0) {
+            <p>Total · {{ event.price * quantity | number:'1.2-2' }} MAD</p>
+          }
+          <button [disabled]="busy()" (click)="reserve()">Réserver</button>
+        } @else if (eventId) {
+          <p>Chargement de l’événement…</p>
+        } @else {
+          <a routerLink="/events">Choisir un événement disponible →</a>
+        }
+      </article>
+    } @else if (page === 'orders') {
     <article class="panel">
       <div class="heading">
-        <h2>Mes commandes</h2>
+        <a routerLink="/events">Nouvelle réservation</a>
         <button [disabled]="busy()" (click)="refresh()">Actualiser</button>
       </div>
 
@@ -67,6 +78,9 @@
           <p>Total : {{ booking.totalPrice | number:"1.2-2" }}</p>
           <p>Statut : <strong>{{ booking.status }}</strong></p>
 
+          @if (booking.status === 'CONFIRMED') {
+            <a routerLink="/client/tickets">Voir mes billets →</a>
+          }
           @if (payments()[booking.id] === 'FAILED') {
             <p class="error">Paiement refusé.</p>
           } @else if (payments()[booking.id] === 'SUCCEEDED') {
@@ -96,8 +110,13 @@
       }
     </article>
 
+    } @else if (page === 'tickets') {
     <article class="panel">
-      <h2>Mes billets</h2>
+      <div class="heading">
+        <a routerLink="/client/reservations">Mes réservations</a>
+        <button (click)="refresh()">Actualiser</button>
+      </div>
+      <p role="status">{{ refreshInfo() }}</p>
 
       @for (ticket of tickets(); track ticket.id) {
         <app-ticket-pass class="ticket" [ticket]="ticket" [holder]="holder()"
@@ -106,6 +125,7 @@
         <p>Aucun billet disponible.</p>
       }
     </article>
+    }
     }
   }
 </section>
