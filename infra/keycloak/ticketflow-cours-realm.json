@@ -1,0 +1,256 @@
+{
+  "realm": "ticketflow",
+  "enabled": true,
+  "displayName": "TicketFlow — realm du cours (TP8/TP9), local uniquement",
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "resetPasswordAllowed": false,
+  "loginWithEmailAllowed": false,
+  "bruteForceProtected": true,
+  "accessTokenLifespan": 300,
+  "defaultSignatureAlgorithm": "RS256",
+  "roles": {
+    "realm": [
+      {
+        "name": "CUSTOMER",
+        "description": "Client TicketFlow"
+      },
+      {
+        "name": "ORGANIZER",
+        "description": "Organisateur TicketFlow, sans rôle CUSTOMER implicite"
+      },
+      {
+        "name": "ADMIN",
+        "description": "Administration applicative, pas administration Keycloak"
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "ticketflow-booking-service",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "fullScopeAllowed": false,
+      "defaultClientScopes": [
+        "basic"
+      ],
+      "optionalClientScopes": [],
+      "attributes": {
+        "access.token.signed.response.alg": "RS256"
+      },
+      "protocolMappers": [
+        {
+          "name": "event-service-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "event-service",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "web-frontend",
+      "name": "Angular (TP9)",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "fullScopeAllowed": false,
+      "redirectUris": [
+        "http://localhost:4200/*"
+      ],
+      "webOrigins": [
+        "http://localhost:4200"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:4200/*"
+      },
+      "defaultClientScopes": [
+        "basic",
+        "profile",
+        "email"
+      ],
+      "protocolMappers": [
+        {
+          "name": "ticketflow-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "ticketflow-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        },
+        {
+          "name": "ticketflow-realm-roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "config": {
+            "claim.name": "realm_access.roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "userinfo.token.claim": "false"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "ticketflow-cli",
+      "name": "Ligne de commande (TP8)",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": false,
+      "fullScopeAllowed": false,
+      "redirectUris": [],
+      "webOrigins": [],
+      "attributes": {},
+      "defaultClientScopes": [
+        "basic",
+        "profile",
+        "email"
+      ],
+      "protocolMappers": [
+        {
+          "name": "ticketflow-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "ticketflow-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        },
+        {
+          "name": "ticketflow-realm-roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "config": {
+            "claim.name": "realm_access.roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "userinfo.token.claim": "false"
+          }
+        }
+      ]
+    }
+  ],
+  "scopeMappings": [
+    {
+      "client": "web-frontend",
+      "roles": [
+        "CUSTOMER",
+        "ORGANIZER",
+        "ADMIN"
+      ]
+    },
+    {
+      "client": "ticketflow-cli",
+      "roles": [
+        "CUSTOMER",
+        "ORGANIZER",
+        "ADMIN"
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "salma",
+      "enabled": true,
+      "firstName": "Salma",
+      "lastName": "Client",
+      "email": "salma@ticketflow.test",
+      "emailVerified": true,
+      "realmRoles": [
+        "CUSTOMER"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "salma",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "youssef",
+      "enabled": true,
+      "firstName": "Youssef",
+      "lastName": "Client",
+      "email": "youssef@ticketflow.test",
+      "emailVerified": true,
+      "realmRoles": [
+        "CUSTOMER"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "youssef",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "karim",
+      "enabled": true,
+      "firstName": "Karim",
+      "lastName": "Organisateur",
+      "email": "karim@ticketflow.test",
+      "emailVerified": true,
+      "realmRoles": [
+        "ORGANIZER"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "karim",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "amina",
+      "enabled": true,
+      "firstName": "Amina",
+      "lastName": "Administratrice",
+      "email": "amina@ticketflow.test",
+      "emailVerified": true,
+      "realmRoles": [
+        "ADMIN"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "amina",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "5b0c0a7e-0e2f-4c53-9a50-7d1f0b8c0083",
+      "username": "service-account-ticketflow-booking-service",
+      "enabled": true,
+      "serviceAccountClientId": "ticketflow-booking-service"
+    }
+  ]
+}
