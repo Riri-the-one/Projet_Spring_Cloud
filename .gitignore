@@ -19,3 +19,10 @@ out/
 
 # Local PostgreSQL credentials (generated, never versioned).
 infra/postgresql/.local/
+
+# Mots de passe et realm generes par tools/Start-Reprise.ps1.
+infra/reprise/.local/
+!infra/reprise/compose.env
+
+# Dependances du parcours navigateur (tools/e2e).
+tools/e2e/node_modules/
