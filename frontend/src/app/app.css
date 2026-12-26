@@ -1,26 +1,27 @@
-header {
+.site-header { border-bottom: 1px solid var(--line); background: #110d20; }
+.header-inner {
+  max-width: 76rem;
+  margin: 0 auto;
+  padding: 1.05rem clamp(1rem, 4vw, 2.5rem);
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 0.75rem;
+  gap: clamp(1rem, 3vw, 2.4rem);
+  flex-wrap: wrap;
 }
-
-header > span:first-child {
-  margin-inline-end: auto;
-}
-
-header button {
-  padding: 0.45rem 0.8rem;
-  border: 1px solid #d5deec;
-  border-radius: 0.5rem;
-  background: transparent;
-  color: #fff;
-  font-size: 0.95rem;
-  cursor: pointer;
-}
-
-header button:hover {
-  background: rgb(255 255 255 / 15%);
+.brand { display: inline-flex; align-items: center; gap: .65rem; color: var(--text); font-weight: 780; font-size: 1.35rem; letter-spacing: -.05em; white-space: nowrap; }
+.brand-mark { display: grid; place-items: center; width: 2.2rem; height: 2.2rem; background: #6d3bd4; border-radius: .55rem; color: white; font-weight: 800; font-size: 1.2rem; letter-spacing: 0; }
+.brand-accent { color: var(--accent-hover); }
+.site-nav, .account { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.site-nav a { padding: .5rem .1rem; font-size: .94rem; font-weight: 550; color: var(--muted); border-bottom: 2px solid transparent; }
+.site-nav a.active { color: var(--text); border-color: var(--accent); }
+.account { margin-left: auto; }
+.account button { white-space: nowrap; font-size: .88rem; }
+.connected { display: inline-flex; align-items: center; gap: .4rem; color: var(--muted); font-size: .83rem; }
+.connected span { width: .45rem; height: .45rem; border-radius: 50%; background: var(--green); }
+@media (max-width: 660px) {
+  .header-inner { gap: .65rem; }
+  .site-nav { order: 3; width: 100%; gap: 1.2rem; }
+  .connected { display: none; }
 }
 
 header a {

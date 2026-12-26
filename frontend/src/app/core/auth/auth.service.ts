@@ -1,13 +1,9 @@
 import { Injectable, signal } from '@angular/core';
 import Keycloak from 'keycloak-js';
-
+import { environment } from '../../../environments/environment';
 @Injectable({ providedIn: 'root' })
 export class AuthService {
-  private readonly keycloak = new Keycloak({
-    url: 'http://localhost:8180',
-    realm: 'ticketflow',
-    clientId: 'ticketflow-web',
-  });
+  private readonly keycloak = new Keycloak(environment.keycloak);
 
   readonly authenticated = signal(false);
 

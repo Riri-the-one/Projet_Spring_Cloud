@@ -7,6 +7,9 @@ import { OrganizerConsole } from './features/events/organizer-console/organizer-
 
 export const routes: Routes = [
   { path: 'customer', component: CustomerSpace },
+  { path: "client/reservations/new", component: CustomerSpace },
+  { path: "client/reservations", component: CustomerSpace },
+  { path: "client/tickets", component: CustomerSpace },
   { path: '', redirectTo: 'events', pathMatch: 'full' },
   { path: 'events', component: EventCatalog },
   { path: 'events/:id', component: EventDetail },

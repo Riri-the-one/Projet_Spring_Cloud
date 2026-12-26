@@ -43,3 +43,9 @@ node tools/test-salma.mjs
 ```
 
 Le test crée deux commandes réelles de démonstration et conserve un billet. Il répète chaque requête en parallèle, vérifie les identifiants retournés, puis consulte les commandes et les billets via Gateway. Le chemin attendu en cas de succès est BookingCreated → PaymentSucceeded → BookingConfirmed → émission du billet. En cas de refus, PaymentFailed entraîne BookingCancelled.
+
+## Mise à jour du Mac avec une pile ticketflow-arij existante
+
+Depuis la racine, avec Docker Desktop et les dépendances de la pile déjà démarrées, lancer `bash tools/start-salma.sh`. Ce script nécessite les deux conteneurs existants et les images Java 21 du projet avec /app/app.jar. Il lance les tests Maven, réutilise les paramètres de connexion locaux sans les afficher et recrée uniquement Booking et Payment avec les JAR de cette branche montés en lecture seule. Les volumes de données sont conservés. Garder les deux JAR en place pour les redémarrages. Pour vérifier uniquement la configuration, ajouter `--check`.
+
+Après démarrage, tester une nouvelle réservation avec le compte client. La page interroge les services toutes les trois secondes pendant environ trente secondes après le paiement. Les commandes expirées ne sont pas reconfirmées. Le script `bash tools/check-salma.sh` affiche les derniers statuts, les dates de publication Kafka, les billets et le retard du consommateur Booking sans modifier les données.

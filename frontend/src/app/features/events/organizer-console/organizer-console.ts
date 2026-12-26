@@ -1,4 +1,5 @@
 import { HttpClient } from '@angular/common/http';
+import { DatePipe } from '@angular/common';
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { finalize } from 'rxjs';
 
@@ -16,6 +17,7 @@ interface CreatedEvent {
 
 @Component({
   selector: 'app-organizer-console',
+  imports: [DatePipe],
   templateUrl: './organizer-console.html',
   styleUrl: './organizer-console.css',
 })
@@ -29,6 +31,15 @@ export class OrganizerConsole implements OnInit {
   readonly myEvents = signal<CreatedEvent[]>([]);
   readonly myEventsLoading = signal(true);
   readonly myEventsError = signal('');
+
+  statusLabel(status: string): string {
+    switch (status) {
+      case 'DRAFT': return 'Brouillon';
+      case 'PUBLISHED': return 'Publié';
+      case 'CLOSED': return 'Fermé';
+      default: return status;
+    }
+  }
 
   ngOnInit(): void {
     this.http.get<CreatedEvent[]>('/api/events/mine')

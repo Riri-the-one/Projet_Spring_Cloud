@@ -1,64 +1,48 @@
-form {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 0.5rem;
-  margin-bottom: 1.5rem;
-}
-
-form label {
-  grid-column: 1 / -1;
-  font-weight: 600;
-}
-
-input,
-button {
-  padding: 0.65rem 0.85rem;
-  border: 1px solid #8290a8;
-  border-radius: 0.5rem;
-}
-
-input {
-  min-width: 0;
-  width: 100%;
-}
-
-button {
-  background: #2149a8;
-  color: #fff;
-}
-
-button:disabled {
-  opacity: 0.6;
-}
-
-ul {
-  display: grid;
-  gap: 0.75rem;
-  padding: 0;
-  list-style: none;
-}
-
-li {
-  padding: 1rem;
-  border: 1px solid #d5deec;
-  border-radius: 0.75rem;
-  background: #fff;
-  overflow-wrap: anywhere;
-}
-
-li h2 {
-  margin-top: 0;
-}
-
-nav {
+.catalog-hero {
+  min-height: 320px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 0.75rem;
+  padding: clamp(1.6rem, 5vw, 3.5rem);
+  background: linear-gradient(90deg, #100b20f5 0%, #180e2cde 43%, #29124d55 100%),
+    url("/images/concert.jpg") center 52% / cover, #24133e;
 }
-
-@media (max-width: 30rem) {
-  form {
-    grid-template-columns: minmax(0, 1fr);
-  }
+.hero-content { max-width: 36rem; }
+.catalog-hero h1 { font-size: clamp(2rem, 4.7vw, 3.4rem); font-weight: 780; letter-spacing: -.045em; line-height: 1.12; }
+.catalog-hero h1 span { color: var(--accent-text); }
+.catalog-hero p { color: #ded4ec; margin: .9rem 0 1.4rem; max-width: 31rem; font-size: .98rem; }
+.search-form label { font-weight: 600; font-size: .85rem; display: block; margin-bottom: .45rem; }
+.search-row { display: flex; gap: .5rem; }
+.search-row input { background: #140e25e8; border-color: #54466c; flex: 1; }
+.catalog-section { margin-top: 2.5rem; }
+.section-heading { display: flex; align-items: baseline; justify-content: space-between; gap: .65rem; flex-wrap: wrap; margin-bottom: 1.25rem; }
+.section-heading h2 { font-size: 1.5rem; }
+.result-count { color: var(--muted); font-size: .85rem; }
+.event-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.1rem; }
+.event-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; display: flex; flex-direction: column; min-width: 0; transition: border-color .2s; }
+.event-card:hover { border-color: #7253ad; }
+.event-cover { min-height: 142px; aspect-ratio: 16 / 8; display: flex; align-items: flex-start; padding: .85rem; }
+.event-cover .tf-tag { background: #171027e8; border-color: #615078; }
+.card-content { padding: 1rem; flex: 1; display: flex; flex-direction: column; gap: .8rem; overflow-wrap: anywhere; }
+.card-content h3 { font-size: 1.13rem; line-height: 1.35; }
+.card-content h3 a { color: var(--text); }
+.card-content h3 a:hover { color: var(--accent-text); }
+.event-meta { color: var(--muted); font-size: .85rem; display: grid; gap: .22rem; margin-bottom: .3rem; }
+.event-meta p { display: flex; gap: .5rem; align-items: baseline; }
+.meta-name { color: var(--accent-text); font-size: .75rem; min-width: 2.2rem; }
+.card-footer { border-top: 1px solid var(--line); padding-top: .8rem; margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: .7rem; flex-wrap: wrap; }
+.price { display: grid; gap: 0; }
+.price span { color: var(--muted); font-size: .74rem; }
+.price strong { font-size: 1.12rem; }
+.card-link { font-size: .8rem; padding: .5rem .75rem; }
+.empty { grid-column: 1 / -1; }
+.tf-state button { margin-top: .8rem; }
+.pagination { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 1rem; margin-top: 1.7rem; color: var(--muted); font-size: .86rem; }
+@media (max-width: 880px) { .event-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 540px) {
+  .event-grid { grid-template-columns: 1fr; }
+  .catalog-hero { min-height: 0; }
+  .search-row { flex-direction: column; }
+  .catalog-section { margin-top: 1.75rem; }
 }

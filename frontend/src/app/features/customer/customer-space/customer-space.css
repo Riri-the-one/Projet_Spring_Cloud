@@ -1,17 +1,17 @@
 .customer-page {
   max-width: 1050px;
   margin: 30px auto;
-  padding: 20px;
+  padding: 0;
   font-family: inherit;
 }
 
 .panel {
   padding: 24px;
   margin: 24px 0;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--line);
   border-radius: 12px;
-  background: #fff;
-  color: #1e293b;
+  background: var(--surface);
+  color: var(--text);
   box-shadow: 0 3px 12px #00000008;
 }
 
@@ -27,7 +27,7 @@ input {
   width: 100%;
   max-width: 350px;
   padding: 12px;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--line);
   border-radius: 6px;
   margin-bottom: 15px;
 }
@@ -36,7 +36,7 @@ button {
   border: 0;
   padding: 12px 18px;
   border-radius: 7px;
-  background: #2563eb;
+  background: var(--accent);
   color: white;
   cursor: pointer;
 }
@@ -47,11 +47,11 @@ button:disabled {
 }
 
 .secondary {
-  background: #64748b;
+  background: #514568;
 }
 
 .danger {
-  background: #dc2626;
+  background: #b91c1c;
 }
 
 .heading, .actions {
@@ -68,12 +68,13 @@ button:disabled {
 .item, .ticket {
   padding: 18px;
   margin: 15px 0;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--line);
   border-radius: 8px;
+  background: var(--surface-raised);
 }
 
 .ticket {
-  border-left: 5px solid #2563eb;
+  border-left: 5px solid var(--accent);
 }
 
 .success, .error {
