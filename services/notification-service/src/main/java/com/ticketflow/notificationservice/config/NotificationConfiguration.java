@@ -7,7 +7,8 @@ import org.springframework.kafka.listener.DefaultErrorHandler;
 import org.springframework.util.backoff.FixedBackOff;
 @Configuration(proxyBeanMethods=false)
 public class NotificationConfiguration {
-    @Bean Clock clock(){return Clock.systemUTC();}
+    /** Microseconds, like the database: a finer time is rounded up when stored and the delivery looks early. */
+    @Bean Clock clock(){return Clock.tick(Clock.systemUTC(),java.time.Duration.ofNanos(1000));}
     @Bean DefaultErrorHandler kafkaErrorHandler(){
         // Three attempts per cycle. If storage remains down, retry later instead of losing an unpersisted record.
         var logger = org.slf4j.LoggerFactory.getLogger(NotificationConfiguration.class);
