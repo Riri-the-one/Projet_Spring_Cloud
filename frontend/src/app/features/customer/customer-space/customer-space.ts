@@ -1,3 +1,4 @@
+import { forkJoin, catchError, of, Subscription } from 'rxjs';
 import { Component, inject, signal, OnInit } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { CommonModule } from '@angular/common';
@@ -38,6 +39,16 @@ export class CustomerSpace implements OnInit {
   readonly tickets = signal<Ticket[]>([]);
   readonly message = signal('');
   readonly error = signal('');
+  readonly refreshInfo = signal('');
+  readonly payments = signal<Record<number, string>>({});
+  private refreshRequest?: Subscription;
+  private timer?: ReturnType<typeof setTimeout>;
+
+  ngOnDestroy(): void {
+    clearTimeout(this.timer);
+    this.refreshRequest?.unsubscribe();
+  }
+
   readonly busy = signal(false);
 
   readonly profile = signal<'loading' | 'missing' | 'ready' | 'error'>('loading');
@@ -88,16 +99,36 @@ export class CustomerSpace implements OnInit {
     });
   }
 
-  refresh(): void {
-    this.error.set('');
-    this.http.get<Booking[]>('/api/bookings').subscribe({
-      next: data => this.bookings.set(data),
-      error: e => this.showError(e, false),
-    });
-
-    this.http.get<Ticket[]>('/api/tickets/me').subscribe({
-      next: data => this.tickets.set(data),
-      error: e => this.showError(e, false),
+  refresh(attempt = 0): void {
+    clearTimeout(this.timer);
+    this.refreshRequest?.unsubscribe();
+    if (!attempt) this.error.set('');
+    this.refreshInfo.set('Actualisation en cours…');
+    this.refreshRequest = forkJoin({
+      bookings: this.http.get<Booking[]>('/api/bookings').pipe(catchError(() => of(null))),
+      tickets: this.http.get<Ticket[]>('/api/tickets/me').pipe(catchError(() => of(null))),
+    }).subscribe(({ bookings, tickets }) => {
+      if (bookings) this.bookings.set(bookings);
+      if (tickets) this.tickets.set(tickets);
+      if (!bookings || !tickets) {
+        const missing = !bookings && !tickets ? 'Commandes et billets' : !bookings ? 'Commandes' : 'Billets';
+        this.refreshInfo.set(missing + ' indisponibles. Réessayez dans quelques secondes.');
+        return;
+      }
+      const waiting = bookings.filter(b => this.payments()[b.id] &&
+        (b.status === 'PENDING' || (b.status === 'CONFIRMED' &&
+          !tickets.some(t => t.bookingId === b.id))));
+      if (!waiting.length) {
+        this.refreshInfo.set('Dernière actualisation à ' + new Date().toLocaleTimeString('fr-FR'));
+        return;
+      }
+      const ids = waiting.map(b => '#' + b.id).join(', ');
+      if (attempt >= 10) {
+        this.refreshInfo.set(ids + ' • Traitement toujours en attente. Actualisez sans refaire le paiement.');
+        return;
+      }
+      this.refreshInfo.set(ids + ' • Vérification automatique des commandes et billets…');
+      this.timer = setTimeout(() => this.refresh(attempt + 1), 3000);
     });
   }
 
@@ -143,8 +174,9 @@ export class CustomerSpace implements OnInit {
       success,
     }).subscribe({
       next: payment => {
-        this.finish('Paiement : ' + payment.status +
-          '. Actualisez pour vérifier la confirmation et les billets.');
+        this.payments.update(current => ({ ...current, [booking.id]: payment.status }));
+        this.busy.set(false);
+        this.refresh();
       },
       error: e => this.showError(e),
     });
@@ -162,6 +194,9 @@ export class CustomerSpace implements OnInit {
   }
 
   private start(): void {
+    clearTimeout(this.timer);
+    this.refreshRequest?.unsubscribe();
+    this.refreshInfo.set('');
     this.busy.set(true);
     this.error.set('');
     this.message.set('');

@@ -52,6 +52,7 @@
         <button [disabled]="busy()" (click)="refresh()">Actualiser</button>
       </div>
 
+      <p role="status">{{ refreshInfo() }}</p>
       @for (booking of bookings(); track booking.id) {
         <div class="item">
           <h3>{{ booking.eventTitle }}</h3>
@@ -60,7 +61,12 @@
           <p>Total : {{ booking.totalPrice | number:"1.2-2" }}</p>
           <p>Statut : <strong>{{ booking.status }}</strong></p>
 
-          @if (booking.status === 'PENDING') {
+          @if (payments()[booking.id] === 'FAILED') {
+            <p class="error">Paiement refusé.</p>
+          } @else if (payments()[booking.id] === 'SUCCEEDED') {
+            <p class="success">Paiement accepté.</p>
+          }
+          @if (booking.status === 'PENDING' && !payments()[booking.id]) {
             <p>Expiration : {{ booking.expiresAt | date:'dd/MM/yyyy HH:mm:ss' }}</p>
 
             <div class="actions">
