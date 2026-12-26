@@ -102,3 +102,16 @@ input::placeholder, textarea::placeholder { color: #9c93ad; }
   html { scroll-behavior: auto; }
   *, *::before, *::after { transition: none !important; }
 }
+
+@media print {
+  body:has(app-ticket-pass.printing) *:not(:has(app-ticket-pass.printing), app-ticket-pass.printing, app-ticket-pass.printing *) {
+    display: none !important;
+  }
+  body:has(app-ticket-pass.printing), body :has(app-ticket-pass.printing) {
+    min-height: 0 !important;
+    background: white !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+  }
+}

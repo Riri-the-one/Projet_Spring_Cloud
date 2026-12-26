@@ -65,7 +65,7 @@ button:disabled {
   justify-content: space-between;
 }
 
-.item, .ticket {
+.item {
   padding: 18px;
   margin: 15px 0;
   border: 1px solid var(--line);
@@ -73,9 +73,7 @@ button:disabled {
   background: var(--surface-raised);
 }
 
-.ticket {
-  border-left: 5px solid var(--accent);
-}
+.ticket { display: block; margin-top: 24px; }
 
 .success, .error {
   padding: 14px;

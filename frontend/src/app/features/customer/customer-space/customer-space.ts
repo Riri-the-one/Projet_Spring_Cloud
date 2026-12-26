@@ -6,7 +6,10 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/auth/auth.service';
 
+import { TicketPass, Ticket, TicketEvents } from './ticket-pass';
+
 interface Booking {
+  unitPrice: number;
   id: number;
   eventId: number;
   eventTitle: string;
@@ -16,17 +19,10 @@ interface Booking {
   expiresAt: string;
 }
 
-interface Ticket {
-  id: number | string;
-  bookingId: number;
-  eventId: number;
-  status: string;
-  validUntil?: string;
-}
-
 @Component({
   selector: 'app-customer-space',
-  imports: [CommonModule, FormsModule, RouterLink],
+  providers: [TicketEvents],
+  imports: [TicketPass, CommonModule, FormsModule, RouterLink],
   templateUrl: './customer-space.html',
   styleUrl: './customer-space.css',
 })
@@ -35,7 +31,9 @@ export class CustomerSpace implements OnInit {
   private readonly route = inject(ActivatedRoute);
   readonly auth = inject(AuthService);
 
+  readonly holder = signal('');
   readonly bookings = signal<Booking[]>([]);
+  readonly byId = computed(() => new Map(this.bookings().map(b => [b.id, b])));
   private readonly hiddenKey = 'ticketflow.hiddenBookings.' + this.auth.username();
   private readonly hiddenIds = signal(this.loadHidden());
   readonly visibleBookings = computed(() =>
@@ -104,8 +102,9 @@ export class CustomerSpace implements OnInit {
   loadProfile(): void {
     this.error.set('');
     this.profile.set('loading');
-    this.http.get('/api/customers/me').subscribe({
-      next: () => {
+    this.http.get<{firstName: string; lastName: string}>('/api/customers/me').subscribe({
+      next: customer => {
+        this.holder.set(customer.firstName + ' ' + customer.lastName);
         this.profile.set('ready');
         this.refresh();
       },
@@ -126,6 +125,7 @@ export class CustomerSpace implements OnInit {
     this.http.post('/api/customers', this.customer).subscribe({
       next: () => {
         this.profile.set('ready');
+        this.holder.set(this.customer.firstName + ' ' + this.customer.lastName);
         this.finish('Profil créé. Vous pouvez réserver.');
       },
       error: e => {

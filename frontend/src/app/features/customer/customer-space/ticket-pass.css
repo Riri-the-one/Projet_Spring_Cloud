@@ -1,0 +1,20 @@
+.pass { display:flex; flex-wrap:wrap; border:1px solid #63478d; border-radius:18px; overflow:hidden; background:linear-gradient(125deg,#362063,#19122e 65%); color:white; }
+section { padding:24px; flex:2 1 360px; min-width:0; overflow-wrap:anywhere; }
+header, footer { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+header { justify-content:space-between; font-weight:800; }
+span { font-size:.75rem; letter-spacing:.08em; background:#ffffff1c; border-radius:24px; padding:4px 12px; }
+h3 { font-size:1.65rem; margin:18px 0 0; line-height:1.2; }
+p { margin:4px 0; }
+dl { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr)); gap:14px; }
+dt, small, p { color:#d9cff0; font-size:.8rem; }
+dd { margin:0; font-weight:600; }
+aside { flex:1 1 200px; display:grid; place-items:center; align-content:center; padding:18px; background:#150e27; border-left:2px dashed #795daa; }
+img { width:min(180px,100%); border-radius:10px; margin-bottom:10px; }
+footer { margin-top:12px; }
+@media print {
+  :host { display:none !important; }
+  :host(.printing) { display:block !important; }
+  .pass { break-inside:avoid; }
+  .pass, aside, small, dt, p { color:black; background:white; }
+  footer { display:none; }
+}

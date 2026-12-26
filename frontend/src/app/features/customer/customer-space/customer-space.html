@@ -100,15 +100,8 @@
       <h2>Mes billets</h2>
 
       @for (ticket of tickets(); track ticket.id) {
-        <div class="ticket">
-          <h3>Billet #{{ ticket.id }}</h3>
-          <p>Réservation : {{ ticket.bookingId }}</p>
-          <p>Événement : {{ ticket.eventId }}</p>
-          <p>Statut : {{ ticket.status }}</p>
-          @if (ticket.validUntil) {
-            <p>Valable jusqu'au : {{ ticket.validUntil | date:'dd/MM/yyyy HH:mm' }}</p>
-          }
-        </div>
+        <app-ticket-pass class="ticket" [ticket]="ticket" [holder]="holder()"
+          [booking]="byId().get(ticket.bookingId)" />
       } @empty {
         <p>Aucun billet disponible.</p>
       }
