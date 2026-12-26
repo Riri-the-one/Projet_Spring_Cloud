@@ -12,17 +12,25 @@
         <a routerLink="/client/tickets" routerLinkActive="active">Mes billets</a>
         <a routerLink="/client/profile" routerLinkActive="active">Mon profil</a>
       }
-      @if (auth.authenticated() && auth.canManageEvents()) {
+      @if (auth.canManageEvents()) {
         <a routerLink="/organizer/events" routerLinkActive="active">Espace organisateur</a>
       }
     </nav>
 
     <div class="account">
       @if (auth.authenticated()) {
-        <span class="connected"><span aria-hidden="true"></span>Connecté</span>
+        @if (auth.isCustomer()) {
+          <app-bell />
+        }
+        <span class="connected"><span aria-hidden="true"></span>{{ auth.username() }}</span>
+        @for (role of businessRoles; track role) {
+          @if (auth.hasRole(role)) {
+            <span class="tf-tag role">{{ role }}</span>
+          }
+        }
         <button type="button" class="tf-secondary" (click)="auth.logout()">Se déconnecter</button>
       } @else {
-        <button type="button" (click)="auth.login()">Se connecter</button>
+        <button type="button" (click)="auth.login()">S’identifier</button>
       }
     </div>
   </div>

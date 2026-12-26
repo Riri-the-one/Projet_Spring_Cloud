@@ -21,7 +21,6 @@
 @media (max-width: 660px) {
   .header-inner { gap: .65rem; }
   .site-nav { order: 3; width: 100%; gap: 1.2rem; }
-  .connected { display: none; }
 }
 
 header a {

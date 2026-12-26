@@ -71,7 +71,7 @@
 
   <section class="panel events-panel" aria-labelledby="owned-heading">
     <div class="list-heading">
-      <h2 id="owned-heading">Mes événements</h2>
+      <h2 id="owned-heading">{{ auth.hasRole('ADMIN') ? 'Tous les événements' : 'Mes événements' }}</h2>
       @if (!myEventsLoading() && !myEventsError()) {
         <span>{{ myEvents().length }}</span>
       }
@@ -90,6 +90,9 @@
               <span class="tf-tag status" [attr.data-status]="event.status">{{ statusLabel(event.status) }}</span>
             </div>
             <p class="event-info">{{ event.venue }} · {{ event.startsAt | date:'dd/MM/yyyy · HH:mm' }}</p>
+            @if (auth.hasRole('ADMIN')) {
+              <p class="event-info">Organisateur : {{ event.organizer ?? 'non enregistré' }}</p>
+            }
             <p class="event-info">{{ event.capacity }} places · Tarif : {{ event.price === 0 ? 'Gratuit' : event.price }} · ID {{ event.id }}</p>
             @if (event.status !== 'CLOSED') {
               <div class="list-actions">
@@ -106,6 +109,38 @@
           <li class="tf-state">Tu n’as pas encore créé d’événement.</li>
         }
       </ul>
+    }
+  </section>
+
+  <section class="panel full-row" aria-labelledby="bookings-heading">
+    <div class="list-heading">
+      <h2 id="bookings-heading">Réservations reçues</h2>
+      <button type="button" class="tf-secondary" (click)="loadBookings()">Actualiser</button>
+    </div>
+    @if (bookingsError()) {
+      <p class="tf-state tf-error" role="alert">{{ bookingsError() }}</p>
+    } @else if (bookings().length) {
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr><th>N°</th><th>Événement</th><th>Places</th><th>Total</th><th>État</th><th>Créée le</th></tr>
+          </thead>
+          <tbody>
+            @for (booking of bookings(); track booking.id) {
+              <tr>
+                <td>{{ booking.id }}</td>
+                <td>{{ booking.eventTitle }}</td>
+                <td>{{ booking.quantity }}</td>
+                <td>{{ booking.totalPrice | number: '1.2-2' }} MAD</td>
+                <td>{{ bookingLabel(booking.status) }}</td>
+                <td>{{ booking.createdAt | date: 'dd/MM/yyyy HH:mm' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else {
+      <p class="tf-state">Aucune réservation pour le moment.</p>
     }
   </section>
 </div>

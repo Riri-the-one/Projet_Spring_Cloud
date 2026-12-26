@@ -1,10 +1,11 @@
 import { forkJoin, catchError, of, Subscription } from 'rxjs';
 import { Component, computed, Injectable, inject, signal, OnInit } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/auth/auth.service';
+import { httpMessage } from '../../../shared/format';
 
 import { TicketPass, Ticket, TicketEvents } from './ticket-pass';
 
@@ -266,15 +267,8 @@ export class CustomerSpace implements OnInit {
     this.refresh();
   }
 
-  private showError(e: { status: number }, endAction = true): void {
+  private showError(e: HttpErrorResponse, endAction = true): void {
     if (endAction) this.busy.set(false);
-    this.error.set(
-      e.status === 401 ? 'Veuillez vous connecter.' :
-      e.status === 403 ? 'Accès réservé aux clients autorisés.' :
-      e.status === 404 ? 'Événement, réservation ou profil client introuvable.' :
-      e.status === 409 ? 'Opération impossible : stock ou état de réservation.' :
-      e.status === 503 ? 'Service temporairement indisponible.' :
-      'Erreur de communication avec le serveur (' + e.status + ').'
-    );
+    this.error.set(httpMessage(e));
   }
 }

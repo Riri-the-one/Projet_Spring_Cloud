@@ -31,3 +31,8 @@ form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1re
 .close-button { color: var(--danger); }
 @media (max-width: 850px) { .workspace { grid-template-columns: 1fr; } }
 @media (max-width: 400px) { form { grid-template-columns: 1fr; } .owned-top { flex-direction: column; } }
+.full-row { grid-column: 1 / -1; }
+.table-scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: .88rem; font-variant-numeric: tabular-nums; }
+th, td { padding: .6rem .75rem; text-align: left; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th { color: var(--muted); font-weight: 600; }
