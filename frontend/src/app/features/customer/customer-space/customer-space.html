@@ -53,10 +53,16 @@
       </div>
 
       <p role="status">{{ refreshInfo() }}</p>
-      @for (booking of bookings(); track booking.id) {
+      @if (visibleBookings().length < bookings().length) {
+        <button class="secondary" (click)="restoreBookings()">Afficher les réservations masquées</button>
+      }
+      @for (booking of visibleBookings(); track booking.id; let last = $last) {
         <div class="item">
           <h3>{{ booking.eventTitle }}</h3>
           <p>Réservation #{{ booking.id }}</p>
+          @if (!last) {
+            <button class="secondary" (click)="hideOlder(booking.id)">Masquer les réservations avant #{{ booking.id }}</button>
+          }
           <p>Places : {{ booking.quantity }}</p>
           <p>Total : {{ booking.totalPrice | number:"1.2-2" }}</p>
           <p>Statut : <strong>{{ booking.status }}</strong></p>

@@ -1,5 +1,5 @@
 import { forkJoin, catchError, of, Subscription } from 'rxjs';
-import { Component, inject, signal, OnInit } from '@angular/core';
+import { Component, computed, inject, signal, OnInit } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -36,6 +36,42 @@ export class CustomerSpace implements OnInit {
   readonly auth = inject(AuthService);
 
   readonly bookings = signal<Booking[]>([]);
+  private readonly hiddenKey = 'ticketflow.hiddenBookings.' + this.auth.username();
+  private readonly hiddenIds = signal(this.loadHidden());
+  readonly visibleBookings = computed(() =>
+    this.bookings().filter(b => !this.hiddenIds().has(b.id))
+  );
+
+  private loadHidden(): Set<number> {
+    try {
+      const ids = JSON.parse(localStorage.getItem(this.hiddenKey) ?? '[]');
+      return new Set(Array.isArray(ids) ? ids.filter(Number.isSafeInteger) : []);
+    } catch {
+      return new Set<number>();
+    }
+  }
+
+  hideOlder(id: number): void {
+    const ids = new Set(this.hiddenIds());
+    for (const booking of this.bookings()) {
+      if (booking.id < id) ids.add(booking.id);
+    }
+    this.updateHidden(ids);
+  }
+
+  restoreBookings(): void {
+    this.updateHidden(new Set<number>());
+  }
+
+  private updateHidden(ids: Set<number>): void {
+    this.hiddenIds.set(ids);
+    try {
+      localStorage.setItem(this.hiddenKey, JSON.stringify([...ids]));
+    } catch {
+      this.error.set('Le filtre ne sera pas conservé après rechargement.');
+    }
+  }
+
   readonly tickets = signal<Ticket[]>([]);
   readonly message = signal('');
   readonly error = signal('');
