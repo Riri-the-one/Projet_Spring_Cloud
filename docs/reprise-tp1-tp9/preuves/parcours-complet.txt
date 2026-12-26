@@ -1,4 +1,4 @@
-TicketFlow, parcours réel, 2026-12-26T21:23:28.364Z
+TicketFlow, parcours réel, 2026-12-26T22:13:08.987Z
 
 == TP1 a TP3 : gateway, Eureka, configuration
 [OK]    GET /api/events par la gateway -> 200
@@ -26,7 +26,7 @@ TicketFlow, parcours réel, 2026-12-26T21:23:28.364Z
 == Parcours complet : evenement, reservation, paiement, billets, notification en direct
 [OK]    Flux SSE par la gateway -> "200 text/event-stream"
 [OK]    Reservation de 2 places par salma -> "201 PENDING 200"
-[OK]    Meme Idempotency-Key : meme reservation -> 58
+[OK]    Meme Idempotency-Key : meme reservation -> 115
 [OK]    Montant falsifie refuse -> 400
 [OK]    youssef ne paie pas la reservation de salma -> 403
 [OK]    Paiement simule accepte -> 200
@@ -60,7 +60,7 @@ TicketFlow, parcours réel, 2026-12-26T21:23:28.364Z
 [OK]    Rien en double apres le rejeu -> "2 billets, 1 notification"
 [OK]    Billets dans PostgreSQL -> "2"
 [OK]    Statut inchange -> "CONFIRMED"
-[OK]    Deuxieme paiement : meme paiement renvoye -> 9
+[OK]    Deuxieme paiement : meme paiement renvoye -> 17
 
 == Expiration reelle d une reservation non payee
 [OK]    Expire au plus tard au debut de l evenement -> true
@@ -69,9 +69,9 @@ TicketFlow, parcours réel, 2026-12-26T21:23:28.364Z
 [OK]    Paiement tardif refuse -> 409
 
 == TP5 : Event Service arrete, circuit breaker
-        appels : 503 en 1032 ms, 503 en 1018 ms, 503 en 1022 ms, 503 en 1026 ms, 503 en 1026 ms, 503 en 17 ms, 503 en 15 ms, 503 en 16 ms, 503 en 16 ms, 503 en 22 ms, 503 en 22 ms, 503 en 16 ms, 503 en 18 ms, 503 en 18 ms
+        appels : 503 en 1076 ms, 503 en 1112 ms, 503 en 1053 ms, 503 en 1050 ms, 503 en 1055 ms, 503 en 24 ms, 503 en 22 ms, 503 en 25 ms, 503 en 29 ms, 503 en 26 ms, 503 en 27 ms, 503 en 26 ms, 503 en 28 ms, 503 en 25 ms
 [OK]    Event arrete : toujours 503, jamais 500 -> "503"
-[OK]    Circuit ouvert : les derniers refus sont rapides -> 18
+[OK]    Circuit ouvert : les derniers refus sont rapides -> 28
 [OK]    Event redemarre : le circuit se referme -> 201
 
 BILAN : 55 verifications, 0 echec(s)

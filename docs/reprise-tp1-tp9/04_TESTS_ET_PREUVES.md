@@ -6,13 +6,14 @@ Tous ces contrôles ont été réellement exécutés le 26 décembre 2026 sur ce
 
 | Contrôle | Avant la reprise | Après |
 | --- | --- | --- |
-| Tests Maven, neuf modules | 310 réussis | **326 réussis**, 0 échec, 0 ignoré |
+| Tests Maven, neuf modules, depuis un clone neuf | 310 réussis | **376 réussis**, 0 échec, 0 ignoré (dont 50 répétitions du test de notification) |
 | `npm ci` | échec | réussi |
 | Compilation Angular | réussie | réussie, un avertissement de taille (517 Ko pour 500 Ko conseillés) |
 | Tests Angular | 3 réussis, 2 échecs | **17 réussis** |
 | Parcours réel avec panne d'Event | n'existait pas | **55 contrôles, 0 échec** |
 | TP9 dans Edge | n'existait pas | **15 étapes, 0 échec** |
-| TP3 | déjà validé en novembre | rejoué, réussi |
+| Même parcours, configuration lue dans le dépôt GitHub du TP3 | catalogue en 404 | **52 contrôles, 0 échec** |
+| TP3 | déjà validé en novembre | rejoué deux fois, réussi |
 | TP6 | aucun | 0 échec |
 | TP7 | aucun | 13 contrôles, 0 échec |
 
@@ -46,13 +47,14 @@ Ils sont notés parce qu'ils ont servi à trouver de vrais défauts.
 | Arrêt de Notification retardé de 30 s | flux SSE encore ouverts | fermés à l'arrêt |
 | TP6 : 1 contrôle sur 36 au premier passage | mon test lisait le groupe pendant un rééquilibrage | test corrigé, puis 0 échec |
 | TP9 : 1 étape sur 15 au premier passage | mon test cherchait un lien ambigu | test corrigé, puis 0 échec |
+| Un test de notification sur 326 échouait parfois | heure plus précise que la base, arrondie vers le haut | horloge à la microseconde, 0 échec sur 3000 |
+| TP3 en échec au deuxième lancement | mon script réutilisait un clone Git verrouillé par Windows | clone neuf à chaque lancement |
 
 ## Ce qui n'a pas été testé
 
-- La CI sur GitHub, puisque rien n'est envoyé.
 - Un autre navigateur qu'Edge et un vrai téléphone.
 - Plusieurs exemplaires du même service. La cloche garde ses connexions en mémoire : avec deux Notification, il faudrait relayer les messages entre elles.
-- La mise à jour d'une ancienne base du groupe vers la migration `V4` ; elle a été appliquée sur une base neuve.
+- La vraie base du groupe avec la migration `V4`. Le SQL a été essayé sur une base de test en `V3` contenant un événement : il est conservé, sans nom d'organisateur.
 
 ## Fichiers de preuve
 

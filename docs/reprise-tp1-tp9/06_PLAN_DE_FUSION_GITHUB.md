@@ -1,20 +1,40 @@
-# 06. Plan de fusion GitHub
+# 06. Fusion vers `main`
 
-**Aucun commit, push, merge ou PR n'a été fait.** Chaque étape attend l'accord d'Arij.
+La branche finale est **`integration/ticketflow-final-main`**. Elle part de `integration/salma-groupe` (`702a868`) et contient `main` : la fusion ne produit pas de conflit tant que `main` ne bouge pas.
 
-## Étapes proposées
+## Avant de fusionner
 
-1. Relire les changements : `git status` puis `git diff` dans le dossier de reprise.
-2. Faire plusieurs commits lisibles :
-   1. correctifs : circuit breaker, Payment, notifications, `package-lock.json` ;
-   2. TP8 : rôles, réservations de l'organisateur, migration `V4` d'Event ;
-   3. TP9 : flux de notifications et Angular ;
-   4. TP6 et TP7 : dossier `tp/` ;
-   5. pile isolée, tests réels, CI et documentation.
-3. Envoyer **seulement** `integration/arij-reprise-tp1-tp9`.
-4. Ouvrir une PR vers `integration/salma-groupe`, pas vers `main`.
-5. Attendre la CI et l'accord de Salma, Manar et Zainab.
-6. Quand le groupe est d'accord, ouvrir la PR de `integration/salma-groupe` vers `main`.
+1. Les vérifications GitHub Actions de la PR sont vertes.
+2. Salma, Manar et Zainab ont relu les points ci-dessous.
+3. Personne n'a poussé de nouveau travail à intégrer (`git fetch origin`, puis `git log origin/integration/ticketflow-final-main..origin/<branche>`).
+
+## Fusionner
+
+Sur la page de la PR, choisir **« Create a merge commit »**. Ne pas choisir « Squash » : les commits de chaque membre disparaîtraient de `main`, et les PR #21 et #23 ne seraient pas reconnues comme intégrées.
+
+Ensuite, vérifier `main` :
+
+```powershell
+git switch main
+```
+
+```powershell
+git pull
+```
+
+```powershell
+.\mvnw.cmd -B -ntp verify
+```
+
+```powershell
+.\tools\Start-Reprise.ps1 -Rebuild
+```
+
+```powershell
+node tools/test-reprise.mjs --panne
+```
+
+En cas de problème, utiliser le bouton « Revert » de la PR. Ne pas réécrire l'historique.
 
 ## À décider avec le groupe
 
@@ -27,7 +47,16 @@
 | Manar | Migration `V4__add_event_owner_name.sql` | vérifier qu'elle n'a pas une autre `V4` en cours |
 | Manar | Client Keycloak `web-frontend` au lieu de `ticketflow-web` | nom imposé par le TP9 ; le realm du groupe n'est pas modifié |
 | Zainab | Le dépôt de configuration active le circuit breaker, la configuration native ne le faisait pas | garder les deux cohérents |
+| Zainab | `api-gateway.yml` du dépôt de configuration ne déclare que `customer-service` | sans effet désormais ; y ajouter les autres routes ou retirer cette liste éviterait la confusion |
 
-## Risques de conflit
+## Branches après la fusion
 
-Les fichiers les plus exposés si quelqu'un continue de travailler sur `salma-groupe` : `BookingController.java`, `application.properties` de Booking, `customer-space.ts`, `organizer-console.*`, `app.routes.ts`, `auth.service.ts` et `package-lock.json`. En cas de conflit sur `package-lock.json`, garder `package.json` fusionné puis relancer `npm install`.
+Rien n'est supprimé pour l'instant. Toutes ces branches sont entièrement contenues dans la branche finale (`git rev-list --count integration/ticketflow-final-main..<branche>` renvoie 0) et pourront être archivées après la remise :
+
+- toutes les `feature/arij-*`, `feature/manar-*`, `feature/salma-*` et `fix/arij-ci-tests` ;
+- `integration/salma-e2e`, `integration/ticketflow-complete`, `integration/salma-groupe` ;
+- localement : `integration/arij-reprise-tp1-tp9` et `integration/arij-salma-kafka-e2e`.
+
+Les PR #21 et #23 sont contenues dans la branche finale. GitHub devrait les marquer comme fusionnées avec elle ; sinon, les fermer en citant la PR finale.
+
+Le worktree local `target/ticketflow-demo` contient 26 modifications non commitées d'une ancienne démonstration, et `target/arij-validation/integration-93363288` une ancienne validation. Leur contenu utile est repris sous une forme plus récente. Les garder jusqu'à l'accord d'Arij.
