@@ -1,6 +1,7 @@
 
 package com.ticketflow.eventservice.dto;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.ticketflow.eventservice.entities.CategorieEvenement;
 import com.ticketflow.eventservice.entities.Event;
 import com.ticketflow.eventservice.entities.EventStatus;
@@ -18,10 +19,21 @@ public record EventResponse(
         int capacity,
         EventStatus status,
         Instant createdAt,
-        CategorieEvenement categorie
+        CategorieEvenement categorie,
+        @JsonInclude(JsonInclude.Include.NON_NULL) String organizer
 ) {
 
+    /** Public view: the organizer is not disclosed. */
     public static EventResponse from(Event e) {
+        return of(e, null);
+    }
+
+    /** View of the organizer area: also tells who owns the event. */
+    public static EventResponse managed(Event e) {
+        return of(e, e.getOwnerName());
+    }
+
+    private static EventResponse of(Event e, String organizer) {
         return new EventResponse(
                 e.getId(),
                 e.getTitle(),
@@ -32,7 +44,8 @@ public record EventResponse(
                 e.getCapacity(),
                 e.getStatus(),
                 e.getCreatedAt(),
-                e.getCategorie()
+                e.getCategorie(),
+                organizer
         );
     }
 }

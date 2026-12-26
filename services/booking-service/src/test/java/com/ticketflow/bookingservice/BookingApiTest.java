@@ -79,7 +79,7 @@ class BookingApiTest {
                                     "realm_access",
                                     Map.of(
                                             "roles",
-                                            List.of("CUSTOMER")
+                                            List.of(roleOf(token))
                                     )
                             )
                             .build();
@@ -94,6 +94,22 @@ class BookingApiTest {
                             token.replace("customer-", "")
                     );
                 });
+    }
+
+    private static String roleOf(String token) {
+
+        return switch (token) {
+            case "admin" -> "ADMIN";
+            case "organizer" -> "ORGANIZER";
+            default -> "CUSTOMER";
+        };
+    }
+
+    private MockHttpServletRequestBuilder as(
+            String token,
+            MockHttpServletRequestBuilder request
+    ) {
+        return request.header("Authorization", "Bearer " + token);
     }
 
     private MockHttpServletRequestBuilder authenticated(
@@ -508,7 +524,7 @@ class BookingApiTest {
                                 43
                         )
                 )
-                .andExpect(status().isNotFound());
+                .andExpect(status().isForbidden());
 
         mockMvc.perform(
                         authenticated(
@@ -516,7 +532,7 @@ class BookingApiTest {
                                 43
                         )
                 )
-                .andExpect(status().isNotFound());
+                .andExpect(status().isForbidden());
 
         mockMvc.perform(
                         authenticated(
@@ -565,5 +581,60 @@ class BookingApiTest {
                 .andExpect(jsonPath("$.length()").value(2))
                 .andExpect(jsonPath("$[0].customerId").value(customer))
                 .andExpect(jsonPath("$[1].customerId").value(customer));
+    }
+
+    /** TP8: Amina (ADMIN) reads everything and may cancel, but does not book. */
+    @Test
+    void administratorSeesEveryBookingAndCanCancel() throws Exception {
+
+        Long event = publishedEvent(10);
+
+        Integer first = bookedId(event, 501, 1);
+        Integer second = bookedId(event, 502, 1);
+
+        mockMvc.perform(as("admin", get("/api/bookings")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id==" + first + ")]").isNotEmpty())
+                .andExpect(jsonPath("$[?(@.id==" + second + ")]").isNotEmpty());
+
+        mockMvc.perform(as("admin", get("/api/bookings/{id}", first)))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(as("admin", post("/api/bookings/{id}/cancel", first)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELLED"));
+
+        mockMvc.perform(as("admin", post("/api/bookings"))
+                        .header("Idempotency-Key", UUID.randomUUID().toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body(event, 1)))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void organizerSeesOnlyTheBookingsOfTheirEvents() throws Exception {
+
+        Long own = publishedEvent(10);
+        Long foreign = publishedEvent(10);
+
+        Integer visible = bookedId(own, 601, 2);
+        Integer hidden = bookedId(foreign, 602, 1);
+
+        EventView ownView = events.get(own);
+        when(events.mine("Bearer organizer")).thenReturn(List.of(ownView));
+
+        mockMvc.perform(as("organizer", get("/api/bookings/organizer")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(visible));
+
+        mockMvc.perform(as("organizer", get("/api/bookings/{id}", hidden)))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(authenticated(get("/api/bookings/organizer"), 601))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/api/bookings/organizer"))
+                .andExpect(status().isUnauthorized());
     }
 }

@@ -29,6 +29,10 @@ public class EventService {
     }
 
     public Event create(EventRequest request, String ownerIssuer, String ownerSubject) {
+        return create(request, ownerIssuer, ownerSubject, null);
+    }
+
+    public Event create(EventRequest request, String ownerIssuer, String ownerSubject, String ownerName) {
         Event event = new Event(
                 request.title(),
                 request.description(),
@@ -37,7 +41,8 @@ public class EventService {
                 request.price(),
                 request.capacity(),
                 ownerIssuer,
-                ownerSubject
+                ownerSubject,
+                ownerName
         );
 
         event.changerCategorie(request.categorie());
@@ -81,6 +86,11 @@ public class EventService {
         }
 
         return repo.findByOwnerIssuerAndOwnerSubjectOrderByStartsAtAscIdAsc(issuer, subject);
+    }
+    /** Every event, whatever its owner and status: administrators only. */
+    @Transactional(readOnly = true)
+    public List<Event> listAll() {
+        return repo.findAll(Sort.by("startsAt", "id"));
     }
     private Event getManageableEvent(Long id, String issuer, String subject, boolean admin) {
         Event event = get(id);

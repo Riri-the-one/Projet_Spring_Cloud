@@ -130,9 +130,18 @@ public class BookingSecurityConfig {
                                 "/actuator/refresh"
                         ).hasRole("ADMIN")
                         .requestMatchers(
+                                HttpMethod.GET,
+                                "/api/bookings/organizer"
+                        ).hasAnyRole("ORGANIZER", "ADMIN")
+                        // Only a customer books; an administrator can read and cancel.
+                        .requestMatchers(
+                                HttpMethod.POST,
+                                "/api/bookings"
+                        ).hasRole("CUSTOMER")
+                        .requestMatchers(
                                 "/api/bookings",
                                 "/api/bookings/**"
-                        ).hasRole("CUSTOMER")
+                        ).hasAnyRole("CUSTOMER", "ADMIN")
                         .anyRequest().denyAll()
                 )
                 .oauth2ResourceServer(oauth -> oauth

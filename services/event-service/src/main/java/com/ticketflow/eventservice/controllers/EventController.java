@@ -5,6 +5,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.server.ResponseStatusException;
 import com.ticketflow.eventservice.dto.EventRequest;
 import com.ticketflow.eventservice.dto.EventResponse;
+import com.ticketflow.eventservice.entities.Event;
 import com.ticketflow.eventservice.service.EventService;
 import jakarta.validation.Valid;
 import java.net.URI;
@@ -43,7 +44,8 @@ public class EventController {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
         }
 
-        EventResponse created = EventResponse.from(service.create(request, issuer, subject));
+        EventResponse created = EventResponse.managed(
+                service.create(request, issuer, subject, jwt.getClaimAsString("preferred_username")));
         URI location = ServletUriComponentsBuilder.fromCurrentRequest()
                 .path("/{id}")
                 .buildAndExpand(created.id())
@@ -55,9 +57,14 @@ public class EventController {
     List<EventResponse> mine(JwtAuthenticationToken authentication) {
         Jwt jwt = authentication.getToken();
 
-        return service.listOwnedEvents(jwt.getClaimAsString("iss"), jwt.getSubject())
+        // An organizer sees only their own events; an administrator sees all of them.
+        List<Event> events = isAdmin(authentication)
+                ? service.listAll()
+                : service.listOwnedEvents(jwt.getClaimAsString("iss"), jwt.getSubject());
+
+        return events
                 .stream()
-                .map(EventResponse::from)
+                .map(EventResponse::managed)
                 .toList();
     }
     @GetMapping("/{id}")
@@ -101,7 +108,7 @@ public class EventController {
             JwtAuthenticationToken authentication
     ) {
         Jwt jwt = authentication.getToken();
-        return EventResponse.from(service.update(
+        return EventResponse.managed(service.update(
                 id, request, jwt.getClaimAsString("iss"), jwt.getSubject(), isAdmin(authentication)
         ));
     }
@@ -109,7 +116,7 @@ public class EventController {
     @PostMapping("/{id}/publish")
     EventResponse publish(@PathVariable Long id, JwtAuthenticationToken authentication) {
         Jwt jwt = authentication.getToken();
-        return EventResponse.from(service.publish(
+        return EventResponse.managed(service.publish(
                 id, jwt.getClaimAsString("iss"), jwt.getSubject(), isAdmin(authentication)
         ));
     }
@@ -117,7 +124,7 @@ public class EventController {
     @PostMapping("/{id}/close")
     EventResponse close(@PathVariable Long id, JwtAuthenticationToken authentication) {
         Jwt jwt = authentication.getToken();
-        return EventResponse.from(service.close(
+        return EventResponse.managed(service.close(
                 id, jwt.getClaimAsString("iss"), jwt.getSubject(), isAdmin(authentication)
         ));
     }

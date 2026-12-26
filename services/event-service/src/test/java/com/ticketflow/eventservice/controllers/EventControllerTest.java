@@ -98,7 +98,8 @@ class EventControllerTest {
                         .header("Authorization", "Bearer organizer-test-token")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body(uniqueTitle("old"), Instant.now().minus(1, ChronoUnit.DAYS), 100)))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.startsWith("startsAt : ")));
     }
 
     @Test
@@ -246,6 +247,46 @@ class EventControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[?(@.title=='" + title + "')]").isNotEmpty());
     }
+    @Test
+    void administratorSeesEveryEventWithItsOrganizer() throws Exception {
+        givenUser("karim-token", "karim-id", "karim", "ORGANIZER");
+        givenUser("amina-token", "amina-id", "amina", "ADMIN");
+        String title = uniqueTitle("karim-event");
+
+        String location = mockMvc.perform(post("/api/events")
+                        .header("Authorization", "Bearer karim-token")
+                        .contentType(MediaType.APPLICATION_JSON).content(body(title, 10)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.organizer").value("karim"))
+                .andReturn().getResponse().getHeader("Location");
+        String id = location.substring(location.lastIndexOf('/') + 1);
+
+        mockMvc.perform(get("/api/events/mine").header("Authorization", "Bearer amina-token"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.title=='" + title + "')].organizer").value("karim"));
+        // Another organizer sees neither the event nor its owner.
+        mockMvc.perform(get("/api/events/mine").header("Authorization", "Bearer organizer-test-token"))
+                .andExpect(jsonPath("$[?(@.title=='" + title + "')]").isEmpty());
+
+        mockMvc.perform(post("/api/events/{id}/publish", id).header("Authorization", "Bearer amina-token"))
+                .andExpect(status().isOk());
+        // The public catalog does not disclose the organizer account.
+        mockMvc.perform(get("/api/events/{id}", id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.organizer").doesNotExist());
+    }
+
+    private void givenUser(String token, String subject, String username, String role) {
+        when(jwtDecoder.decode(token)).thenReturn(Jwt.withTokenValue(token)
+                .header("alg", "RS256")
+                .claim("aud", java.util.List.of("ticketflow-api"))
+                .claim("iss", "https://keycloak.test/realms/ticketflow")
+                .claim("preferred_username", username)
+                .subject(subject)
+                .claim("realm_access", java.util.Map.of("roles", java.util.List.of(role)))
+                .build());
+    }
+
     @Test
     void unknownEventReturns404() throws Exception {
         mockMvc.perform(get("/api/events/{id}", 999999))

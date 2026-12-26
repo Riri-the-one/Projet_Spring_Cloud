@@ -250,6 +250,41 @@ public class BookingService {
                 );
     }
 
+    /** Every booking, for an administrator. */
+    public List<Booking> listAll() {
+
+        return bookings.findAllByOrderByCreatedAtDescIdDesc();
+    }
+
+    /**
+     * Bookings of the events the caller manages. Ownership stays in event-service:
+     * it answers with the organizer's own events, or all of them for an administrator.
+     */
+    public List<Booking> listManaged(String token) {
+
+        List<Long> eventIds;
+
+        try {
+
+            eventIds = events.mine("Bearer " + token)
+                    .stream()
+                    .map(EventView::id)
+                    .toList();
+
+        } catch (RuntimeException ex) {
+
+            throw new UpstreamUnavailableException(
+                    "event service", ex
+            );
+        }
+
+        return eventIds.isEmpty()
+                ? List.of()
+                : bookings.findByEventIdInOrderByCreatedAtDescIdDesc(
+                        eventIds
+                );
+    }
+
     private Booking findForUpdate(Long id) {
 
         return bookings.findByIdForUpdate(id)
