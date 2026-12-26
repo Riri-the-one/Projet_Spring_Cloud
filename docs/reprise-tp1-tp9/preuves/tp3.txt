@@ -1,0 +1,24 @@
+TP3, 2026-12-26 21:18:11Z
+== Lecture du depot Git distant
+OK real Git label/commit served: 8a191f33b30aad5ae7a885b994b4fff24fc9afd5. Sensitive served properties checked without printing values.
+OK customer-service/default sources and expected properties.
+OK real Git label/commit served: 8a191f33b30aad5ae7a885b994b4fff24fc9afd5. Sensitive served properties checked without printing values.
+OK api-gateway/default sources and expected properties.
+OK real Git label/commit served: 8a191f33b30aad5ae7a885b994b4fff24fc9afd5. Sensitive served properties checked without printing values.
+OK customer-service/dev sources and expected properties.
+== Refresh dynamique v1 -> v2, meme JVM
+    "before":  "Bienvenue dans TicketFlow - configuration v1",
+    "gitVersion":  "1e91958792b8941687a73bf00ada35f12aab951d",
+    "beforeRefresh":  "Bienvenue dans TicketFlow - configuration v1",
+    "changedKeys":  {
+                        "value":  [
+                                      "config.client.version",
+                                      "ticketflow.message"
+                                  ],
+                        "Count":  2
+                    },
+    "after":  "Bienvenue dans TicketFlow - configuration v2",
+    "clientPid":  35480
+}
+OK dynamic refresh, same client JVM; evidence: target\tp3-refresh-c7ef32f8b9fc47e9ac1b406586aa62fd/proof.json
+BILAN TP3 : lecture Git code 0, refresh code 0
