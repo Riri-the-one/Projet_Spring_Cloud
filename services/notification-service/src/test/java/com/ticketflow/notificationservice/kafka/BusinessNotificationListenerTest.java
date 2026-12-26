@@ -70,6 +70,32 @@ public class BusinessNotificationListenerTest {
         assertThat(notifications.existsById(paymentId)).isEqualTo(fromPayment);
     }
 
+    @ParameterizedTest
+    @CsvSource({"off,true,false", "payment,false,true"})
+    void declinedPaymentAndItsBookingCancellationProduceOneNotification(
+            String authority, boolean expectCancellation, boolean expectFailure) {
+        var paymentId = UUID.randomUUID();
+        var cancellationId = UUID.randomUUID();
+        var payment = event(PAYMENT, paymentId, "PaymentFailed", "payment-service",
+                "\"status\":\"FAILED\",\"paymentId\":41,\"failureCode\":\"PAYMENT_DECLINED\"");
+        var cancellation = event(BOOKING, cancellationId, "BookingCancelled", "booking-service",
+                "\"status\":\"CANCELLED\",\"paymentStatus\":\"FAILED\",\"paymentId\":\"41\"");
+        var consumer = listener(authority);
+        consumer.receive(cancellation);
+        consumer.receive(payment);
+        consumer.receive(payment);
+        consumer.receive(cancellation);
+        assertThat(notifications.existsById(paymentId)).isEqualTo(expectFailure);
+        assertThat(notifications.existsById(cancellationId)).isEqualTo(expectCancellation);
+    }
+
+    /** A cancellation asked by the customer has no paymentStatus: it must notify, not block the partition. */
+    @Test void customerCancellationIsNotifiedWhenPaymentOwnsTheFailures() {
+        var id = UUID.randomUUID();
+        listener("payment").receive(event(BOOKING, id, "BookingCancelled", "booking-service", "\"status\":\"CANCELLED\""));
+        assertThat(notifications.findById(id).orElseThrow().getKind()).isEqualTo(Kind.CANCELLATION);
+    }
+
     @Test void lateConfirmationDoesNotRewriteTheCancellationFact() {
         var cancelled = UUID.randomUUID();
         var confirmed = UUID.randomUUID();

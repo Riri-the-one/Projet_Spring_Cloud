@@ -1,13 +1,25 @@
 package com.ticketflow.notificationservice.api;
+import com.ticketflow.notificationservice.security.CustomerIdentityResolver;
 import com.ticketflow.notificationservice.service.NotificationQueries;
+import com.ticketflow.notificationservice.service.NotificationStream;
 import jakarta.validation.constraints.PositiveOrZero;
+import java.time.Clock;
+import java.time.Duration;
 import java.util.*;
+import org.springframework.http.MediaType;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 @RestController @Validated @RequestMapping("/api/notifications")
 public class NotificationController {
-    private final NotificationQueries queries;
-    public NotificationController(NotificationQueries queries){this.queries=queries;}
+    private final NotificationQueries queries;private final CustomerIdentityResolver identity;private final NotificationStream stream;private final Clock clock;
+    public NotificationController(NotificationQueries queries,CustomerIdentityResolver identity,NotificationStream stream,Clock clock){this.queries=queries;this.identity=identity;this.stream=stream;this.clock=clock;}
+    /** Live stream of the caller's own notifications; it closes when the token expires. */
+    @GetMapping(path="/stream",produces=MediaType.TEXT_EVENT_STREAM_VALUE) public SseEmitter stream(){
+        var caller=identity.caller();long customerId=identity.customerId(caller);
+        long lifetime=Duration.between(clock.instant(),caller.jwt().getExpiresAt()).toMillis();
+        return stream.open(customerId,Math.max(lifetime,1000));
+    }
     @GetMapping("/me") public List<NotificationQueries.View> mine(@RequestParam(defaultValue="0") @PositiveOrZero int page){return queries.mine(page);}
     @GetMapping("/{id}") public NotificationQueries.View get(@PathVariable UUID id){return queries.get(id);}
     @GetMapping public List<NotificationQueries.View> all(@RequestParam(defaultValue="0") @PositiveOrZero int page){return queries.all(page);}

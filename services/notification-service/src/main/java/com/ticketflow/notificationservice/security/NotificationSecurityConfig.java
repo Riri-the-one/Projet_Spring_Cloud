@@ -1,5 +1,6 @@
 package com.ticketflow.notificationservice.security;
 
+import jakarta.servlet.DispatcherType;
 import java.time.Duration;
 import java.util.Collection;
 import java.util.List;
@@ -66,6 +67,8 @@ public class NotificationSecurityConfig {
                 .requestCache(cache -> cache.disable())
                 .httpBasic(basic -> basic.disable()).formLogin(form -> form.disable()).logout(logout -> logout.disable())
                 .authorizeHttpRequests(auth -> auth
+                        // End of an SSE stream: the original request has already been authorized.
+                        .dispatcherTypeMatchers(DispatcherType.ASYNC).permitAll()
                         .requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/notifications", "/api/notifications/quarantine").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/notifications/me", "/api/notifications/*").hasAnyRole("CUSTOMER", "ADMIN")

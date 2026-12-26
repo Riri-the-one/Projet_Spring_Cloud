@@ -44,7 +44,14 @@ class BusinessNotificationListener {
                 quarantine.record(record, "UNSUPPORTED_OR_NON_AUTHORITATIVE");
                 return;
             }
-            inbox.accept(new NotificationCommand(event.id(), event.bookingId(), positive(event.data(), "customerId"),
+            var customerId = positive(event.data(), "customerId");
+            if (kind == Kind.CANCELLATION && "payment".equals(failureAuthority)
+                    && "FAILED".equals(event.data().path("paymentStatus").asString(""))) {
+                // PaymentFailed is the customer notification for this same decline.
+                string(event.data(), "paymentId", 128);
+                return;
+            }
+            inbox.accept(new NotificationCommand(event.id(), event.bookingId(), customerId,
                     kind, event.time()));
         } catch (IllegalArgumentException invalid) {
             quarantine.record(record, "INVALID_BUSINESS_EVENT");
