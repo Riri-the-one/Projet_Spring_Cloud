@@ -21,7 +21,7 @@ public class EventStockClient {
 
     public EventStockClient(
             BookingTokenClient tokenClient,
-            @Value("${ticketflow.clients.event-service.url}")
+            @Value("${ticketflow.clients.event-stock.url}")
             String eventServiceUrl
     ) {
 

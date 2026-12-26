@@ -293,7 +293,9 @@ class EventClientContractTest {
     @Test
     void anUnknownEventBecomesAFeign404() {
 
+        // The circuit breaker wraps the Feign exception.
         assertThatThrownBy(() -> client.get(2L))
+                .cause()
                 .isInstanceOfSatisfying(
                         FeignException.class,
                         e -> assertThat(e.status()).isEqualTo(404)
@@ -306,6 +308,7 @@ class EventClientContractTest {
         long begin = System.nanoTime();
 
         assertThatThrownBy(() -> client.get(3L))
+                .cause()
                 .isInstanceOf(FeignException.class);
 
         long elapsedMillis =

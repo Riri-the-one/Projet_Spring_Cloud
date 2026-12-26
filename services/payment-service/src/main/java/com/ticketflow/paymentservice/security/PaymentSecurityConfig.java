@@ -1,5 +1,6 @@
 package com.ticketflow.paymentservice.security;
 
+import jakarta.servlet.DispatcherType;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -98,6 +99,8 @@ public class PaymentSecurityConfig {
                         )
                 )
                 .authorizeHttpRequests(auth -> auth
+                        // Without this, a business error (409, 404...) is re-dispatched to /error and becomes 403.
+                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(
                                 HttpMethod.GET,
                                 "/actuator/health"
