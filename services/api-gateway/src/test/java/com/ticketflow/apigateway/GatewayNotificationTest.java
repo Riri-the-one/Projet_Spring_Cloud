@@ -43,7 +43,7 @@ class GatewayNotificationTest extends GatewayJwtSupport {
         return HttpClient.newHttpClient().send(builder.build(),HttpResponse.BodyHandlers.ofString());
     }
     @ParameterizedTest
-    @CsvSource({"GET,/api/notifications/me", "GET,/api/notifications/5fd4c48f-dce8-4930-a998-a2ba2fdf63c0"})
+    @CsvSource({"GET,/api/notifications/me", "GET,/api/notifications/stream", "GET,/api/notifications/5fd4c48f-dce8-4930-a998-a2ba2fdf63c0"})
     void onlyPersonalReadsAreForwardedWithAValidatedJwt(String method,String path) throws Exception {
         for(String role:java.util.List.of("CUSTOMER","ADMIN")) {
             String jwt=token(role); var response=call(method,path,jwt);

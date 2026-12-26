@@ -54,7 +54,7 @@ class GatewaySecurityTest extends GatewayJwtSupport {
 
     @DynamicPropertySource
     static void backends(DynamicPropertyRegistry registry) {
-        for (String name : List.of("customer-service", "event-service", "booking-service", "config-server")) {
+        for (String name : List.of("customer-service", "event-service", "booking-service", "payment-service", "config-server")) {
             registry.add("spring.cloud.discovery.client.simple.instances." + name + "[0].uri",
                     () -> "http://127.0.0.1:" + backend.getAddress().getPort());
         }
@@ -127,6 +127,9 @@ class GatewaySecurityTest extends GatewayJwtSupport {
     @CsvSource({
             "GET,/api/bookings,CUSTOMER,200", "POST,/api/bookings,CUSTOMER,200",
             "POST,/api/bookings/1/cancel,CUSTOMER,200", "GET,/api/bookings,ORGANIZER,403",
+            "GET,/api/bookings/organizer,ORGANIZER,200", "GET,/api/bookings/organizer,ADMIN,200",
+            "GET,/api/bookings/organizer,CUSTOMER,403", "GET,/api/payments,CUSTOMER,403",
+            "POST,/api/payments,CUSTOMER,200", "POST,/api/payments,ADMIN,403",
             "POST,/api/events,CUSTOMER,403", "POST,/api/events,ORGANIZER,200",
             "PUT,/api/events/1,ORGANIZER,200", "POST,/api/events/1/publish,ORGANIZER,200",
             "POST,/api/events/1/close,ORGANIZER,200", "DELETE,/api/events/1,ADMIN,403",

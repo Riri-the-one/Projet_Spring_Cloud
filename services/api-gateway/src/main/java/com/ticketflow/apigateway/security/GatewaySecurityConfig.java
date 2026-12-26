@@ -93,6 +93,8 @@ public class GatewaySecurityConfig {
                         exchanges.pathMatchers(HttpMethod.PUT, base + "/*").hasAnyRole("CUSTOMER", "ADMIN");
                         exchanges.pathMatchers(HttpMethod.DELETE, base + "/*").hasRole("ADMIN");
                     }
+                    exchanges.pathMatchers(HttpMethod.GET, "/api/bookings/organizer")
+                            .hasAnyRole("ORGANIZER", "ADMIN");
                     exchanges.pathMatchers(HttpMethod.GET, "/api/bookings", "/api/bookings/", "/api/bookings/*")
                             .hasAnyRole("CUSTOMER", "ADMIN");
                     exchanges.pathMatchers(HttpMethod.POST, "/api/bookings", "/api/bookings/",
@@ -100,7 +102,8 @@ public class GatewaySecurityConfig {
                     exchanges.pathMatchers(HttpMethod.GET, "/api/tickets/me", "/api/tickets/*", "/api/tickets/bookings/*")
                             .hasAnyRole("CUSTOMER", "ADMIN");
                     exchanges.pathMatchers(HttpMethod.POST, "/api/tickets/*/validity").hasAnyRole("CUSTOMER", "ADMIN");
-                    exchanges.pathMatchers(HttpMethod.GET, "/api/notifications/me", "/api/notifications/{id:[0-9a-fA-F-]+}")
+                    exchanges.pathMatchers(HttpMethod.GET, "/api/notifications/me", "/api/notifications/stream",
+                                    "/api/notifications/{id:[0-9a-fA-F-]+}")
                             .hasAnyRole("CUSTOMER", "ADMIN");
                     exchanges.pathMatchers(HttpMethod.POST, "/api/payments", "/api/payments/")
                             .hasRole("CUSTOMER");
@@ -126,7 +129,7 @@ public class GatewaySecurityConfig {
         configuration.setAllowedOrigins(origins);
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", "Idempotency-Key"));
-        configuration.setExposedHeaders(List.of("Location", "X-Served-By"));
+        configuration.setExposedHeaders(List.of("Location", "X-Served-By", "X-Total-Count"));
         configuration.setAllowCredentials(false);
         configuration.setMaxAge(600L);
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
