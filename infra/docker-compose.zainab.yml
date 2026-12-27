@@ -4,6 +4,10 @@ services:
       AI_ASSISTANT_URL: http://ai-assistant-service:8091
   event-service:
     networks: [default, catalogue]
+    environment:
+      # Sur deux reseaux, l'adresse IP annoncee a Eureka pourrait etre celle de catalogue, injoignable par Booking et la Gateway.
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "false"
+      EUREKA_INSTANCE_HOSTNAME: event-service
   mcp-tool-server:
     build:
       context: ..
