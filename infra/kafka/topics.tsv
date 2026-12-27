@@ -3,3 +3,6 @@ ticketflow.event.events.v1 3 604800000
 ticketflow.booking.events.v1 3 604800000
 ticketflow.payment.events.v1 3 604800000
 ticketflow.ticket.events.v1 3 604800000
+ticketflow.payment.refunds.v1 3 604800000
+ticketflow.booking.payment.dlt.v1 3 604800000
+ticketflow.payment.refunds.dlt.v1 3 604800000

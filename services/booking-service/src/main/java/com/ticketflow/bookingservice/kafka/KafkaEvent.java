@@ -25,6 +25,7 @@ public record KafkaEvent(
 
         long version = switch (eventType) {
             case "BookingCreated" -> 1L;
+            case "PaymentRefundRequested" -> 3L;
             case "BookingConfirmed",
                  "BookingCancelled",
                  "BookingExpired" -> 2L;

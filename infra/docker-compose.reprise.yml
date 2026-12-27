@@ -153,7 +153,7 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/ticketflow_booking
       SPRING_DATASOURCE_USERNAME: ticketflow_booking
       SPRING_DATASOURCE_DRIVER_CLASS_NAME: org.postgresql.Driver
-      SPRING_JPA_HIBERNATE_DDL_AUTO: "update"
+      SPRING_JPA_HIBERNATE_DDL_AUTO: "validate"
       EVENT_STOCK_URL: "http://event-service:8082"
       BOOKING_TOKEN_URL: "http://keycloak:8080/realms/ticketflow/protocol/openid-connect/token"
     depends_on:

@@ -40,18 +40,20 @@ public class PaymentEventHandler {
 
         Booking booking = findBooking(event);
 
-        if (booking.getStatus() != BookingStatus.PENDING) {
-            return;
-        }
-
+        boolean expired = booking.getStatus() == BookingStatus.EXPIRED;
+        if (!expired && booking.getStatus() != BookingStatus.PENDING) return;
         validatePayment(booking, event);
 
-        if (hasExpired(booking)) {
-
-            expirationService.expireBooking(
-                    booking.getId()
-            );
-
+        if (expired || hasExpired(booking)) {
+            if (!expired) {
+                if (booking.getExpiresAt() == null) throw new IllegalStateException("Missing deadline");
+                expirationService.expireBooking(booking.getId());
+            }
+            outboxService.saveEvent(booking.getId(), KafkaEvent.create(
+                    "PaymentRefundRequested", booking.getId().toString(), event.correlationId(),
+                    Map.of("bookingId", booking.getId(), "status", "EXPIRED",
+                            "paymentId", Long.valueOf(event.data().get("paymentId").toString()),
+                            "amount", booking.getTotalPrice())));
             return;
         }
 

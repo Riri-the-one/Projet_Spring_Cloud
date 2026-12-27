@@ -10,7 +10,7 @@ services:
       SPRING_DATASOURCE_USERNAME: ticketflow_booking
       SPRING_DATASOURCE_PASSWORD: ${BOOKING_DB_PASSWORD:?Booking password required}
       SPRING_DATASOURCE_DRIVER_CLASS_NAME: org.postgresql.Driver
-      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+      SPRING_JPA_HIBERNATE_DDL_AUTO: validate
 
       KEYCLOAK_ISSUER_URI: http://localhost:8180/realms/ticketflow
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/ticketflow/protocol/openid-connect/certs
