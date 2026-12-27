@@ -102,7 +102,7 @@ $env:TELEGRAM_WEBHOOK_SECRET = [guid]::NewGuid().ToString('N')
 docker compose --env-file infra/reprise/compose.env -f infra/docker-compose.reprise.yml -f infra/docker-compose.zainab.yml up -d --build event-service mcp-tool-server ai-assistant-service api-gateway
 ~~~
 
-L'assistant lit alors le vrai catalogue PostgreSQL. Attendre environ une minute : Event et la Gateway sont recréés. Pour arrêter l'assistant, dans la même console, avant `Stop-Reprise.ps1` : `docker compose --env-file infra/reprise/compose.env -f infra/docker-compose.reprise.yml -f infra/docker-compose.zainab.yml stop mcp-tool-server ai-assistant-service`.
+L'assistant lit alors le vrai catalogue PostgreSQL. Attendre environ une minute : Event et la Gateway sont recréés. De même, après un redémarrage d'Event seul, la Gateway répond 503 pendant environ 50 secondes, le temps qu'Eureka mette l'annuaire à jour. Pour arrêter l'assistant, dans la même console, avant `Stop-Reprise.ps1` : `docker compose --env-file infra/reprise/compose.env -f infra/docker-compose.reprise.yml -f infra/docker-compose.zainab.yml stop mcp-tool-server ai-assistant-service`.
 
 ### Chat PowerShell : mock ou Groq
 
