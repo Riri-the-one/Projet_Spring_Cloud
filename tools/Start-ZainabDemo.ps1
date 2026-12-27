@@ -48,6 +48,7 @@ try {
     $ZainabDemo.urls=$urls
     $token = [guid]::NewGuid().ToString('N')
     $seed = ([uri](Resolve-Path tools/zainab-data.sql).Path).AbsoluteUri
+    $java = Get-ZainabJava
     $names = 'event-service','mcp-tool-server','ai-assistant-service','api-gateway'
     foreach ($i in 0..3) {
         $name = $names[$i]
@@ -55,7 +56,7 @@ try {
         $info.UseShellExecute=$false
         $info.CreateNoWindow=$true
         $info.WorkingDirectory=$pwd.Path
-        $info.FileName='java.exe'
+        $info.FileName=$java
         $info.Arguments="-XX:TieredStopAtLevel=1 -XX:ActiveProcessorCount=2 -Xmx192m -jar services/$name/target/$name-0.0.1-SNAPSHOT.jar --server.address=127.0.0.1 --server.port=$($ports[$i]) --spring.cloud.config.enabled=false --eureka.client.enabled=false --spring.profiles.active=zainab-demo --logging.file.name=services/$name/target/demo.log"
         $vars=$info.EnvironmentVariables
         if ($i -eq 0) {

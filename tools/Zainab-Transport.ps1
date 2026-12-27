@@ -1,4 +1,13 @@
 # Fonctions partagees entre la demo manuelle et le test local sans tunnel.
+
+# Le java.exe du PATH peut etre un lanceur Oracle qui demarre une seconde JVM : Kill n'arreterait que le lanceur.
+function Get-ZainabJava {
+    $line=cmd /c 'java -XshowSettings:properties -version 2>&1' | Where-Object { $_ -match '^\s*java\.home = ' } | Select-Object -First 1
+    $java=if ($line) { Join-Path ($line -replace '^\s*java\.home = ','').Trim() 'bin\java.exe' }
+    if (!$java -or !(Test-Path $java)) { throw 'JDK 21 introuvable dans le PATH.' }
+    return $java
+}
+
 function New-ZainabTransportInfo([string]$File,[string]$Arguments) {
     $info=[Diagnostics.ProcessStartInfo]::new($File,$Arguments)
     $info.UseShellExecute=$false
@@ -13,7 +22,7 @@ function Start-ZainabRelay {
     $port=([uri]$ZainabDemo.urls[3]).Port
     $source=Join-Path $PSScriptRoot 'TelegramRelay.java'
     $arguments='-Xmx64m -XX:TieredStopAtLevel=1 -Dsun.net.httpserver.maxReqTime=10 -Dsun.net.httpserver.maxRspTime=10 -Djdk.httpserver.maxConnections=64 "'+$source+'" '+$port
-    $info=New-ZainabTransportInfo 'java.exe' $arguments
+    $info=New-ZainabTransportInfo (Get-ZainabJava) $arguments
     $info.EnvironmentVariables['TELEGRAM_WEBHOOK_SECRET']=$ZainabDemo.secret
     $info.RedirectStandardOutput=$true
     try { $ZainabDemo.relay=[Diagnostics.Process]::Start($info) }

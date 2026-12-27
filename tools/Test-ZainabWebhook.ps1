@@ -6,7 +6,7 @@ $null=New-Item -ItemType Directory -Path $folder
 $fixture=$null
 try {
     . "$PSScriptRoot\Zainab-Transport.ps1"
-    $info=New-ZainabTransportInfo 'java.exe' ('"'+$PSScriptRoot+'\WebhookFixture.java"')
+    $info=New-ZainabTransportInfo (Get-ZainabJava) ('"'+$PSScriptRoot+'\WebhookFixture.java"')
     $info.RedirectStandardOutput=$true
     $fixture=[Diagnostics.Process]::Start($info)
     $ready=$fixture.StandardOutput.ReadLineAsync()
