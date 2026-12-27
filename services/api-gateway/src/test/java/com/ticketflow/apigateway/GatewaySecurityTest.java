@@ -54,6 +54,7 @@ class GatewaySecurityTest extends GatewayJwtSupport {
 
     @DynamicPropertySource
     static void backends(DynamicPropertyRegistry registry) {
+        registry.add("AI_ASSISTANT_URL", () -> "http://127.0.0.1:" + backend.getAddress().getPort());
         for (String name : List.of("customer-service", "event-service", "booking-service", "payment-service", "config-server")) {
             registry.add("spring.cloud.discovery.client.simple.instances." + name + "[0].uri",
                     () -> "http://127.0.0.1:" + backend.getAddress().getPort());
@@ -64,6 +65,14 @@ class GatewaySecurityTest extends GatewayJwtSupport {
     static void stopBackend() { backend.stop(0); }
 
     @Value("${local.server.port}") int port;
+
+    @Test
+    void onlyExactWebhookPostIsPublic() throws Exception {
+        assertThat(request("POST", "/webhooks/telegram", null).statusCode()).isEqualTo(200);
+        assertThat(request("GET", "/webhooks/telegram", null).statusCode()).isEqualTo(401);
+        assertThat(request("POST", "/webhooks/telegram/", null).statusCode()).isEqualTo(401);
+        assertThat(request("POST", "/mcp", null).statusCode()).isEqualTo(401);
+    }
 
     HttpResponse<String> request(String method, String path, String bearer, String... headers) throws Exception {
         var builder = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path))

@@ -13,6 +13,11 @@ spring:
             - PreserveHostHeader
             - AddResponseHeader=X-Served-By, api-gateway
           routes:
+            - id: telegram
+              uri: ${AI_ASSISTANT_URL:http://127.0.0.1:8091}
+              predicates:
+                - Path=/webhooks/telegram,false
+                - Method=POST
             - id: customer-service
               uri: lb://customer-service
               predicates:

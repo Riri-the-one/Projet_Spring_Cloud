@@ -25,6 +25,8 @@
     </properties>
 
     <modules>
+        <module>services/mcp-tool-server</module>
+        <module>services/ai-assistant-service</module>
         <module>services/customer-service</module>
         <module>services/api-gateway</module>
         <module>services/discovery-server</module>

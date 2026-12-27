@@ -1,0 +1,111 @@
+param([switch]$Groq,[switch]$Telegram,[switch]$NoBuild)
+$ErrorActionPreference='Stop'
+if ($global:ZainabDemo) { throw 'Demo deja lancee dans cette console' }
+. "$PSScriptRoot\Zainab-Transport.ps1"
+if ($Telegram) {
+    $cloud=Get-Command cloudflared.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    if (!$cloud) { throw 'cloudflared absent du PATH : winget install --id Cloudflare.cloudflared --exact ; rouvrir PowerShell.' }
+    foreach ($file in 'config.yaml','config.yml') {
+        if (Test-Path "$HOME\.cloudflared\$file") { throw 'Configuration cloudflared existante : utiliser un profil sans configuration pour le Quick Tunnel.' }
+    }
+}
+Push-Location "$PSScriptRoot\.."
+$secureKey=$null
+$originalKey=$env:LLM_API_KEY
+$originalBot=$env:TELEGRAM_BOT_TOKEN
+$originalSecret=$env:TELEGRAM_WEBHOOK_SECRET
+$global:ZainabDemo=@{ processes=@(); secret=[guid]::NewGuid().ToString('N'); live=[bool]$Telegram }
+try {
+    # Maven et les JVM ne doivent pas heriter de la cle.
+    $env:LLM_API_KEY=$null
+    $env:TELEGRAM_BOT_TOKEN=$null
+    $env:TELEGRAM_WEBHOOK_SECRET=$null
+    if ($Telegram) {
+        $ZainabDemo.bot=Read-Host 'Jeton BotFather (saisie masquee)' -AsSecureString
+        if (!$ZainabDemo.bot.Length) { throw 'Jeton obligatoire' }
+        $botName=& "$PSScriptRoot\Telegram-Zainab.ps1" getMe -BotToken $ZainabDemo.bot
+        Write-Host "Bot verifie : @$botName"
+    }
+    if ($Groq -and [string]::IsNullOrWhiteSpace($originalKey)) {
+        $secureKey=Read-Host 'Cle API Groq (saisie masquee)' -AsSecureString
+        if (!$secureKey.Length) { throw 'Cle Groq obligatoire' }
+    }
+    if (!$NoBuild) {
+        .\mvnw.cmd -B -ntp -pl services/event-service,services/api-gateway,services/mcp-tool-server,services/ai-assistant-service -am package
+        if ($LASTEXITCODE) { throw 'Echec Maven' }
+    }
+    $ports = @()
+    foreach ($preferred in 8082,8090,8091,8080) {
+        $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback,$preferred)
+        try { $listener.Start() } catch {
+            $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback,0)
+            $listener.Start()
+        }
+        $ports += $listener.LocalEndpoint.Port
+        $listener.Stop()
+    }
+    $urls = @($ports | ForEach-Object { "http://127.0.0.1:$_" })
+    $ZainabDemo.urls=$urls
+    $token = [guid]::NewGuid().ToString('N')
+    $seed = ([uri](Resolve-Path tools/zainab-data.sql).Path).AbsoluteUri
+    $names = 'event-service','mcp-tool-server','ai-assistant-service','api-gateway'
+    foreach ($i in 0..3) {
+        $name = $names[$i]
+        $info = [Diagnostics.ProcessStartInfo]::new()
+        $info.UseShellExecute=$false
+        $info.CreateNoWindow=$true
+        $info.WorkingDirectory=$pwd.Path
+        $info.FileName='java.exe'
+        $info.Arguments="-XX:TieredStopAtLevel=1 -XX:ActiveProcessorCount=2 -Xmx192m -jar services/$name/target/$name-0.0.1-SNAPSHOT.jar --server.address=127.0.0.1 --server.port=$($ports[$i]) --spring.cloud.config.enabled=false --eureka.client.enabled=false --spring.profiles.active=zainab-demo --logging.file.name=services/$name/target/demo.log"
+        $vars=$info.EnvironmentVariables
+        if ($i -eq 0) {
+            $info.Arguments += " --spring.datasource.url=jdbc:h2:mem:zainab --spring.datasource.username=sa --spring.datasource.password= --spring.jpa.hibernate.ddl-auto=create-drop --spring.flyway.enabled=false --spring.jpa.defer-datasource-initialization=true --spring.sql.init.mode=always --spring.sql.init.data-locations=$seed"
+        }
+        if ($i -in 1,2) { $vars['MCP_SERVICE_TOKEN']=$token }
+        if ($i -eq 1) { $vars['EVENT_SERVICE_URL']=$urls[0] }
+        if ($i -eq 2) {
+            $vars['MCP_SERVER_URL']=$urls[1]
+            $vars['TELEGRAM_WEBHOOK_SECRET']=$ZainabDemo.secret
+            $vars['TELEGRAM_MODE']='mock'
+            if ($Telegram) {
+                $vars['TELEGRAM_MODE']='live'
+                $vars['TELEGRAM_BOT_TOKEN']=[Net.NetworkCredential]::new('', $ZainabDemo.bot).Password
+            }
+            $vars['AI_PROVIDER']='mock'
+            if ($Groq) {
+                $vars['AI_PROVIDER']='openai'
+                $vars['LLM_BASE_URL']='https://api.groq.com/openai/v1'
+                $vars['LLM_MODEL']='openai/gpt-oss-120b'
+                $vars['LLM_API_KEY']=if ($secureKey) { [Net.NetworkCredential]::new('', $secureKey).Password } else { $originalKey }
+            }
+        }
+        if ($i -eq 3) { $info.Arguments += " --spring.config.location=classpath:gateway-routes.yml --spring.security.oauth2.resourceserver.jwt.issuer-uri=http://127.0.0.1:8180 --spring.security.oauth2.resourceserver.jwt.jwk-set-uri=http://127.0.0.1:8180/certs --ticketflow.security.audience=ticketflow-api --ticketflow.security.cors-origins=http://localhost:4200"; $vars['AI_ASSISTANT_URL']=$urls[2] }
+        try { $ZainabDemo.processes += [Diagnostics.Process]::Start($info) }
+        finally { $vars.Remove('LLM_API_KEY'); $vars.Remove('TELEGRAM_BOT_TOKEN'); $vars.Remove('TELEGRAM_WEBHOOK_SECRET'); $vars.Remove('MCP_SERVICE_TOKEN') }
+    }
+    foreach ($i in 0..3) {
+        $limit=(Get-Date).AddSeconds(150)
+        $path=if ($i -eq 0) {'/api/events/12'} else {'/actuator/health'}
+        while ($true) {
+            if ($ZainabDemo.processes[$i].HasExited -or (Get-Date) -gt $limit) {
+                throw "Echec $($names[$i]) : voir services/$($names[$i])/target/demo.log"
+            }
+            try { $null=Invoke-RestMethod ($urls[$i]+$path) -TimeoutSec 2; break }
+            catch { Start-Sleep -Milliseconds 500 }
+        }
+        Write-Host "$($names[$i]) : $($urls[$i])"
+    }
+    if ($Telegram) {
+        Start-ZainabRelay
+        Start-ZainabTunnel $cloud.Source
+        Register-ZainabWebhook
+        Write-Host "Webhook confirme. Ouvrir https://t.me/$botName et envoyer /start. Garder cette console ouverte."
+    }
+} catch { & "$PSScriptRoot\Stop-ZainabDemo.ps1"; throw }
+finally {
+    $env:TELEGRAM_BOT_TOKEN=$originalBot
+    $env:TELEGRAM_WEBHOOK_SECRET=$originalSecret
+    $env:LLM_API_KEY=$originalKey
+    if ($secureKey) { $secureKey.Dispose() }
+    Pop-Location
+}
