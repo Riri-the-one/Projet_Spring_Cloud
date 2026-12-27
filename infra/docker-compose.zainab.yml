@@ -1,0 +1,34 @@
+services:
+  api-gateway:
+    environment:
+      AI_ASSISTANT_URL: http://ai-assistant-service:8091
+  event-service:
+    networks: [default, catalogue]
+  mcp-tool-server:
+    build:
+      context: ..
+      dockerfile: services/mcp-tool-server/Dockerfile
+    networks: [catalogue]
+    environment:
+      SERVER_ADDRESS: 0.0.0.0
+      EVENT_SERVICE_URL: http://event-service:8082
+      MCP_SERVICE_TOKEN: ${MCP_SERVICE_TOKEN:?jeton MCP requis}
+  ai-assistant-service:
+    build:
+      context: ..
+      dockerfile: services/ai-assistant-service/Dockerfile
+    networks: [default, catalogue]
+    environment:
+      SERVER_ADDRESS: 0.0.0.0
+      MCP_SERVER_URL: http://mcp-tool-server:8090
+      MCP_SERVICE_TOKEN: ${MCP_SERVICE_TOKEN:?jeton MCP requis}
+      TELEGRAM_WEBHOOK_SECRET: ${TELEGRAM_WEBHOOK_SECRET:?secret webhook requis}
+      TELEGRAM_MODE: ${TELEGRAM_MODE:-mock}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      AI_PROVIDER: ${AI_PROVIDER:-mock}
+      LLM_MODEL: ${LLM_MODEL:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+networks:
+  catalogue:
+    internal: true

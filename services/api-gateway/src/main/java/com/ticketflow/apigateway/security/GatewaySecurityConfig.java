@@ -72,6 +72,7 @@ public class GatewaySecurityConfig {
                 .securityContextRepository(NoOpServerSecurityContextRepository.getInstance())
                 .requestCache(cache -> cache.requestCache(NoOpServerRequestCache.getInstance()))
                 .authorizeExchange(exchanges -> {
+                    exchanges.pathMatchers(HttpMethod.POST, "/webhooks/telegram").permitAll();
                     exchanges.pathMatchers(HttpMethod.GET, "/actuator/health").permitAll();
 
                     exchanges.pathMatchers(HttpMethod.GET, "/api/events/mine")
