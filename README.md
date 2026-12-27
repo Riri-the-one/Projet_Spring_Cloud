@@ -80,7 +80,8 @@ Chaque service s'enregistre dans Eureka, lit sa configuration dans Config Server
 | `ticket-service` | Tickets issued after confirmation | Kafka consumer | Implemented |
 | `notification-service` | Simulated notifications and live stream (SSE) | Kafka consumer | Implemented |
 | `frontend` | Catalog, customer and organizer areas, Keycloak login | Angular | Implemented |
-| `ai-assistant-service` | Read-only assistant via Telegram | Cloud AI provider + Telegram Bot API (to be confirmed) | Planned |
+| `mcp-tool-server` | Read-only catalog tools for the assistant | MCP Streamable HTTP | Implemented, started separately |
+| `ai-assistant-service` | Read-only assistant via Telegram | Groq (optional) + Telegram Bot API, offline mock mode | Implemented, started separately |
 
 ## Tech stack
 

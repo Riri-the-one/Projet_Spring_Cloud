@@ -92,6 +92,18 @@ if ($LASTEXITCODE) { throw 'Construction Docker' }
 
 L’extension s’utilise avec le socle du groupe déjà configuré, pas comme démo isolée. Vérifier d’abord la disponibilité de son Event sur 8082. Dans un environnement dédié où la recréation de Gateway et Event est prévue, utiliser `docker compose @compose up -d event-service mcp-tool-server ai-assistant-service api-gateway`. Le réseau interne catalogue relie Event, MCP et assistant. Aucun port ajouté sur l’hôte. L’assistant rejoint aussi le réseau par défaut pour la Gateway et les sorties HTTPS. Les images Java 21 tournent sous UID 10001 avec curl pour la santé. Ne pas régénérer les secrets entre deux services.
 
+#### Avec l'application complète
+
+Après `tools/Start-Reprise.ps1`, dans la même console, avec deux secrets locaux distincts et l'assistant en mode mock :
+
+~~~powershell
+$env:MCP_SERVICE_TOKEN = [guid]::NewGuid().ToString('N')
+$env:TELEGRAM_WEBHOOK_SECRET = [guid]::NewGuid().ToString('N')
+docker compose --env-file infra/reprise/compose.env -f infra/docker-compose.reprise.yml -f infra/docker-compose.zainab.yml up -d --build event-service mcp-tool-server ai-assistant-service api-gateway
+~~~
+
+L'assistant lit alors le vrai catalogue PostgreSQL. Attendre environ une minute : Event et la Gateway sont recréés. Pour arrêter l'assistant, dans la même console, avant `Stop-Reprise.ps1` : `docker compose --env-file infra/reprise/compose.env -f infra/docker-compose.reprise.yml -f infra/docker-compose.zainab.yml stop mcp-tool-server ai-assistant-service`.
+
 ### Chat PowerShell : mock ou Groq
 
 Dans la même console depuis la racine, démarrer une seule démo à la fois. Le premier lancement compile et teste les services. Après compilation, ajouter -NoBuild. Pour rester hors ligne, retirer -Groq.
