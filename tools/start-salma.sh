@@ -3,6 +3,8 @@
 set -eu
 cd "$(dirname "$0")/.."
 project=${COMPOSE_PROJECT_NAME:-ticketflow-arij}
+# Ticket already publishes port 8086 on the local stack.
+export TICKETFLOW_PAYMENT_PORT=${TICKETFLOW_PAYMENT_PORT:-18086}
 existing() {
   docker inspect --format '{{json .Config.Env}}' "$project-$1-1" |
     node -e '
