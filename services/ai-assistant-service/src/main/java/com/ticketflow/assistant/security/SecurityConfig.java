@@ -5,6 +5,8 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -23,11 +25,15 @@ import org.springframework.security.oauth2.jwt.JwtIssuerValidator;
 import org.springframework.security.oauth2.jwt.JwtTimestampValidator;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
+import org.springframework.security.oauth2.server.resource.web.BearerTokenAuthenticationEntryPoint;
+import org.springframework.security.oauth2.server.resource.web.access.BearerTokenAccessDeniedHandler;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.util.Assert;
 
 @Configuration
 public class SecurityConfig {
+    private static final Logger log = LoggerFactory.getLogger(SecurityConfig.class);
+
     @Bean
     JwtDecoder jwtDecoder(
             @Value("${spring.security.oauth2.resourceserver.jwt.issuer-uri}") String issuer,
@@ -70,7 +76,17 @@ public class SecurityConfig {
                         // Tout utilisateur connecté ; ses droits réels restent ceux de son jeton.
                         .requestMatchers("/api/assistant/**").authenticated()
                         .anyRequest().denyAll())
-                .oauth2ResourceServer(oauth -> oauth.jwt(jwt -> jwt.jwtAuthenticationConverter(converter)))
+                .oauth2ResourceServer(oauth -> oauth
+                        .jwt(jwt -> jwt.jwtAuthenticationConverter(converter))
+                        // Mêmes réponses 401 et 403 que Spring, avec une trace côté serveur.
+                        .authenticationEntryPoint((request, response, error) -> {
+                            log.warn("401 sent to the client, {} {}", request.getMethod(), request.getRequestURI());
+                            new BearerTokenAuthenticationEntryPoint().commence(request, response, error);
+                        })
+                        .accessDeniedHandler((request, response, error) -> {
+                            log.warn("403 sent to the client, {} {}", request.getMethod(), request.getRequestURI());
+                            new BearerTokenAccessDeniedHandler().handle(request, response, error);
+                        }))
                 .build();
     }
 }
