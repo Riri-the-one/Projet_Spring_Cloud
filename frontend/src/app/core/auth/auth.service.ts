@@ -46,6 +46,18 @@ export class AuthService {
     { initialValue: '' },
   );
 
+  /** Nom et e-mail connus de Keycloak (jeton d'identité), pour préremplir le profil client. */
+  readonly identity = toSignal(
+    this.oidc.userData$.pipe(
+      map(({ userData }) => ({
+        firstName: (userData?.given_name as string | undefined) ?? '',
+        lastName: (userData?.family_name as string | undefined) ?? '',
+        email: (userData?.email as string | undefined) ?? '',
+      })),
+    ),
+    { initialValue: { firstName: '', lastName: '', email: '' } },
+  );
+
   /** Appelé une seule fois, au démarrage. Keycloak arrêté : le catalogue public reste utilisable. */
   async init(): Promise<void> {
     const connected = await firstValueFrom(
@@ -83,6 +95,12 @@ export class AuthService {
   login(): void {
     sessionStorage.setItem(RETURN_TO, this.router.url);
     this.oidc.authorize();
+  }
+
+  /** Ouvre le formulaire d'inscription de Keycloak ; le compte créé reçoit le rôle CUSTOMER. */
+  register(): void {
+    sessionStorage.setItem(RETURN_TO, this.router.url);
+    this.oidc.authorize(undefined, { customParams: { prompt: 'create' } });
   }
 
   /** Supprime les jetons locaux ET termine la session Keycloak. */

@@ -65,6 +65,16 @@ Ces mots de passe sont des fixtures publiques locales, pas des secrets réels. L
 pas un administrateur Keycloak. Aucun compte administrateur Keycloak n'est provisionné par Compose.
 Pour voir l'espace personnel : `http://localhost:8180/realms/ticketflow/account/`.
 
+### Inscription des visiteurs
+
+`registrationAllowed` est actif : « Créer un compte » dans Angular ouvre le formulaire de Keycloak (`prompt=create`).
+Le rôle par défaut du realm (`default-roles-ticketflow`) contient CUSTOMER, donc un nouvel inscrit est client, jamais
+organisateur ni administrateur. Ces deux rôles restent donnés à la main. Un compte créé dans la console reçoit aussi
+CUSTOMER : le retirer pour un organisateur pur. L'adresse e-mail n'est pas vérifiée, faute de serveur d'envoi local.
+
+Le realm n'est importé qu'au premier démarrage. `tools/Start-Reprise.ps1` applique aussi ce réglage à un volume déjà
+créé, sans le supprimer. Pour l'ancienne pile `infra/docker-compose.yml`, le faire dans la console Keycloak.
+
 Les rôles sont indépendants, sans héritage. Le mapper n'expose que les rôles applicatifs autorisés
 au client. Spring convertit `realm_access.roles` en `ROLE_CUSTOMER`, `ROLE_ORGANIZER`, `ROLE_ADMIN`.
 Le scope client `basic` est explicitement conservé : Keycloak y fournit le mapper de `sub`.

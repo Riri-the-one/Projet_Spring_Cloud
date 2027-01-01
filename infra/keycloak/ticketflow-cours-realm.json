@@ -3,14 +3,21 @@
   "enabled": true,
   "displayName": "TicketFlow — realm du cours (TP8/TP9), local uniquement",
   "sslRequired": "external",
-  "registrationAllowed": false,
+  "registrationAllowed": true,
   "resetPasswordAllowed": false,
   "loginWithEmailAllowed": false,
   "bruteForceProtected": true,
   "accessTokenLifespan": 300,
   "defaultSignatureAlgorithm": "RS256",
+  "defaultRole": { "name": "default-roles-ticketflow" },
   "roles": {
     "realm": [
+      {
+        "name": "default-roles-ticketflow",
+        "description": "Rôles donnés à tout compte créé par inscription",
+        "composite": true,
+        "composites": { "realm": ["CUSTOMER"] }
+      },
       {
         "name": "CUSTOMER",
         "description": "Client TicketFlow"

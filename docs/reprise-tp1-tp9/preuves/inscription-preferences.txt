@@ -1,0 +1,10 @@
+Nouveau client, 2027-01-01T10:59:34.619Z
+[OK]    visiteur : « Créer un compte » ouvre l'inscription Keycloak
+[OK]    le nouveau compte a le rôle CUSTOMER, et lui seul -> client-mycvrwu1
+[OK]    profil client prérempli avec les données saisies à l’inscription
+[OK]    première réservation payée : confirmée et annoncée en direct -> réservation 26
+[OK]    sans réglage, une annulation est notifiée
+[OK]    profil : désabonnement des alertes facultatives en un clic
+[OK]    désabonné : annulation sans message, confirmation gardée mais sans alerte en direct -> annulée 40, payée 41
+
+BILAN : tout est conforme

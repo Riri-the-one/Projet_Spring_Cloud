@@ -30,6 +30,7 @@
         }
         <button type="button" class="tf-secondary" (click)="auth.logout()">Se déconnecter</button>
       } @else {
+        <button type="button" class="tf-secondary" (click)="auth.register()">Créer un compte</button>
         <button type="button" (click)="auth.login()">S’identifier</button>
       }
     </div>

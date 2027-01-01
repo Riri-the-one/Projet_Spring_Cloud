@@ -31,6 +31,7 @@ describe('App', () => {
     const text = await header();
     expect(text).toContain('TicketFlow');
     expect(text).toContain('S’identifier');
+    expect(text).toContain('Créer un compte');
     expect(text).not.toContain('Mes réservations');
     expect(text).not.toContain('Espace organisateur');
   });
