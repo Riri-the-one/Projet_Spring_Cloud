@@ -57,10 +57,6 @@ try {
     & docker @compose up -d --quiet-pull $(if ($Rebuild -or $modeChanged) { '--force-recreate' })
     if ($LASTEXITCODE) { throw 'Démarrage en échec : docker compose -f infra/docker-compose.reprise.yml ps' }
 
-    # Keycloak n'importe le realm qu'une fois. Ceci active aussi l'inscription (rôle CUSTOMER) sur un volume déjà créé ; sans effet sinon.
-    docker exec ticketflow-reprise-keycloak-1 bash -c 'k=/opt/keycloak/bin/kcadm.sh; c=--config=/tmp/kcadm.config; { $k config credentials $c --server http://localhost:8080 --realm master --user $KC_BOOTSTRAP_ADMIN_USERNAME --password $KC_BOOTSTRAP_ADMIN_PASSWORD && $k update realms/ticketflow $c -s registrationAllowed=true && $k add-roles $c -r ticketflow --rname default-roles-ticketflow --rolename CUSTOMER; r=$?; rm -f /tmp/kcadm.config; exit $r; } >/dev/null 2>&1'
-    if ($LASTEXITCODE) { Write-Warning "Inscription non activée automatiquement : dans la console Keycloak, realm ticketflow, Realm settings > Login > User registration, puis User registration > Default roles > CUSTOMER." }
-
     $expected = 'API-GATEWAY','CUSTOMER-SERVICE','EVENT-SERVICE','BOOKING-SERVICE','PAYMENT-SERVICE','TICKET-SERVICE','NOTIFICATION-SERVICE'
     $until = (Get-Date).AddMinutes(4)
     do {
@@ -73,6 +69,10 @@ try {
         $ready = $healthy -ge 12 -and !@($expected | Where-Object { $apps -notcontains $_ }).Count -and $viaGateway -eq 200
     } until ($ready -or (Get-Date) -gt $until)
     if (!$ready) { throw 'Services incomplets après 4 minutes : docker compose -f infra/docker-compose.reprise.yml ps, puis docker logs ticketflow-reprise-<service>-1' }
+
+    # Keycloak n'importe le realm qu'une fois. Ceci active aussi l'inscription (rôle CUSTOMER) sur un volume déjà créé ; sans effet sinon.
+    docker exec ticketflow-reprise-keycloak-1 bash -c 'k=/opt/keycloak/bin/kcadm.sh; c=--config=/tmp/kcadm.config; { $k config credentials $c --server http://localhost:8080 --realm master --user $KC_BOOTSTRAP_ADMIN_USERNAME --password $KC_BOOTSTRAP_ADMIN_PASSWORD && $k update realms/ticketflow $c -s registrationAllowed=true && $k add-roles $c -r ticketflow --rname default-roles-ticketflow --rolename CUSTOMER; r=$?; rm -f /tmp/kcadm.config; exit $r; } >/dev/null 2>&1'
+    if ($LASTEXITCODE) { Write-Warning "Inscription non activée automatiquement : dans la console Keycloak, realm ticketflow, Realm settings > Login > User registration, puis User registration > Default roles > CUSTOMER." }
 
     Write-Host ("TicketFlow est prêt en {0:n0} s." -f $clock.Elapsed.TotalSeconds) -ForegroundColor Green
     Write-Host '  Application : http://localhost:4200     Gateway : http://localhost:8080/api/events'
