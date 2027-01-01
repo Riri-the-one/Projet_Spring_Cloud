@@ -21,6 +21,8 @@
 | Kafka | [broker](ARIJ_KAFKA_INFRA.md), [événements métier](ARIJ_BUSINESS_KAFKA_INTEGRATION.md), [intégration avec Booking et Payment](ARIJ_SALMA_KAFKA_INTEGRATION.md) |
 | Notification | [service](ARIJ_NOTIFICATION_SERVICE.md), [contrats](ARIJ_NOTIFICATION_CONTRACTS.md) |
 | Réservation et paiement | [démonstration de Salma](salma-demo.md) |
+| Assistant Spring AI (TP10) | [API et sécurité](TP10_ASSISTANT_API.md) |
+| Assistant MCP, IA et Telegram | [démonstration](ZAINAB_DEMO.md), [guide technique](ZAINAB_MCP_IA_TELEGRAM.md) |
 | Configuration Git (TP3) | [audit](ARIJ_TP3_GIT_AUDIT.md) |
 | Contrats proposés à l'origine | [Kafka](ARIJ_KAFKA_CONTRACTS.md), [Customer vers Booking](ARIJ_CUSTOMER_BOOKING_CONTRACT.md), [Ticket et Booking](ARIJ_TICKET_BOOKING_CONTRACT.md) |
 | Bilans de novembre | [livraison d'Arij](ARIJ_FINAL_DELIVERY.md), [qualité](ARIJ_INTEGRATION_QUALITY.md) |

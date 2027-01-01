@@ -14,3 +14,4 @@
 .npm-cache
 **/node_modules
 infra/postgresql/.local
+infra/reprise/.local

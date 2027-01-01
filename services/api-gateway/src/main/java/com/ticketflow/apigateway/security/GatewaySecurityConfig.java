@@ -72,6 +72,7 @@ public class GatewaySecurityConfig {
                 .securityContextRepository(NoOpServerSecurityContextRepository.getInstance())
                 .requestCache(cache -> cache.requestCache(NoOpServerRequestCache.getInstance()))
                 .authorizeExchange(exchanges -> {
+                    exchanges.pathMatchers(HttpMethod.POST, "/webhooks/telegram").permitAll();
                     exchanges.pathMatchers(HttpMethod.GET, "/actuator/health").permitAll();
 
                     exchanges.pathMatchers(HttpMethod.GET, "/api/events/mine")
@@ -107,6 +108,7 @@ public class GatewaySecurityConfig {
                             .hasAnyRole("CUSTOMER", "ADMIN");
                     exchanges.pathMatchers(HttpMethod.POST, "/api/payments", "/api/payments/")
                             .hasRole("CUSTOMER");
+                    exchanges.pathMatchers("/api/assistant/**").hasAnyRole("CUSTOMER", "ORGANIZER", "ADMIN");
                     exchanges.anyExchange().denyAll();
                 })
                 .oauth2ResourceServer(oauth -> oauth.jwt(jwt -> jwt.jwtAuthenticationConverter(token -> {

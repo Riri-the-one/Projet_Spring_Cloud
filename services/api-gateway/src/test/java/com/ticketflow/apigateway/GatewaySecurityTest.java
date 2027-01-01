@@ -54,7 +54,9 @@ class GatewaySecurityTest extends GatewayJwtSupport {
 
     @DynamicPropertySource
     static void backends(DynamicPropertyRegistry registry) {
-        for (String name : List.of("customer-service", "event-service", "booking-service", "payment-service", "config-server")) {
+        registry.add("TELEGRAM_BOT_URL", () -> "http://127.0.0.1:" + backend.getAddress().getPort());
+        for (String name : List.of("customer-service", "event-service", "booking-service", "payment-service", "config-server",
+                "ai-assistant-service")) {
             registry.add("spring.cloud.discovery.client.simple.instances." + name + "[0].uri",
                     () -> "http://127.0.0.1:" + backend.getAddress().getPort());
         }
@@ -64,6 +66,15 @@ class GatewaySecurityTest extends GatewayJwtSupport {
     static void stopBackend() { backend.stop(0); }
 
     @Value("${local.server.port}") int port;
+
+    @Test
+    void onlyExactWebhookPostIsPublic() throws Exception {
+        assertThat(request("POST", "/webhooks/telegram", null).statusCode()).isEqualTo(200);
+        assertThat(request("GET", "/webhooks/telegram", null).statusCode()).isEqualTo(401);
+        assertThat(request("POST", "/webhooks/telegram/", null).statusCode()).isEqualTo(401);
+        assertThat(request("POST", "/mcp", null).statusCode()).isEqualTo(401);
+        assertThat(request("POST", "/api/assistant/chat", null).statusCode()).isEqualTo(401);
+    }
 
     HttpResponse<String> request(String method, String path, String bearer, String... headers) throws Exception {
         var builder = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path))
@@ -129,6 +140,8 @@ class GatewaySecurityTest extends GatewayJwtSupport {
             "POST,/api/bookings/1/cancel,CUSTOMER,200", "GET,/api/bookings,ORGANIZER,403",
             "GET,/api/bookings/organizer,ORGANIZER,200", "GET,/api/bookings/organizer,ADMIN,200",
             "GET,/api/bookings/organizer,CUSTOMER,403", "GET,/api/payments,CUSTOMER,403",
+            "POST,/api/assistant/chat,CUSTOMER,200", "POST,/api/assistant/chat,ORGANIZER,200",
+            "DELETE,/api/assistant/conversation,CUSTOMER,200",
             "POST,/api/payments,CUSTOMER,200", "POST,/api/payments,ADMIN,403",
             "POST,/api/events,CUSTOMER,403", "POST,/api/events,ORGANIZER,200",
             "PUT,/api/events/1,ORGANIZER,200", "POST,/api/events/1/publish,ORGANIZER,200",
