@@ -6,3 +6,4 @@ infra/kafka/**/*.sh text eol=lf
 infra/kafka/*.sh text eol=lf
 infra/kafka/*.properties text eol=lf
 infra/kafka/*.tsv text eol=lf
+tp/**/*.sh text eol=lf

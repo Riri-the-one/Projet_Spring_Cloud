@@ -1,0 +1,74 @@
+
+===== Preparation =====
+[OK]    kafka-streams-examples-4.0.0.jar present
+[OK]    libstdc++ installee (RocksDB)
+Created topic streams-plaintext-input.
+Created topic streams-pipe-output.
+Created topic streams-wordcount-output.
+
+===== Exercice A - PipeDemo (sans etat) =====
+PaymentSucceeded
+PaymentFailed
+[OK]    les 2 messages sont recopies tels quels
+
+===== Exercice B - WordCountDemo (avec etat) =====
+Created topic streams-plaintext-input.
+-- apres la ligne 1
+paymentfailed : 1
+paymentsucceeded : 1
+paymentsucceeded : 2
+[OK]    paymentsucceeded 1 puis 2, paymentfailed 1
+-- apres la ligne 2
+paymentfailed : 1
+paymentsucceeded : 1
+paymentsucceeded : 2
+bookingcancelled : 1
+paymentsucceeded : 3
+[OK]    paymentsucceeded : 3
+[OK]    bookingcancelled : 1
+
+===== Observer l'interieur =====
+streams-wordcount-KSTREAM-AGGREGATE-STATE-STORE-0000000003-changelog
+streams-wordcount-KSTREAM-AGGREGATE-STATE-STORE-0000000003-repartition
+streams-wordcount-output
+[OK]    topic changelog present
+[OK]    topic repartition present
+
+GROUP             TOPIC                                                                  PARTITION  CURRENT-OFFSET  LOG-END-OFFSET  LAG             CONSUMER-ID                                                                                                         HOST            CLIENT-ID
+streams-wordcount streams-plaintext-input                                                2          -               0               -               streams-wordcount-ce362670-11ea-4d4d-843e-33f3f914e2ea-StreamThread-1-consumer-47315a47-6da2-4099-8009-88cd27cfa2e4 /127.0.0.1      streams-wordcount-ce362670-11ea-4d4d-843e-33f3f914e2ea-StreamThread-1-consumer
+streams-wordcount streams-plaintext-input                                                0          1               1               0               streams-wordcount-ce362670-11ea-4d4d-843e-33f3f914e2ea-StreamThread-1-consumer-47315a47-6da2-4099-8009-88cd27cfa2e4 /127.0.0.1      streams-wordcount-ce362670-11ea-4d4d-843e-33f3f914e2ea-StreamThread-1-consumer
+streams-wordcount streams-plaintext-input                                                1          1               1               0               streams-wordcount-ce362670-11ea-4d4d-843e-33f3f914e2ea-StreamThread-1-consumer-47315a47-6da2-4099-8009-88cd27cfa2e4 /127.0.0.1      streams-wordcount-ce362670-11ea-4d4d-843e-33f3f914e2ea-StreamThread-1-consumer
+streams-wordcount streams-wordcount-KSTREAM-AGGREGATE-STATE-STORE-0000000003-repartition 0          1               1               0               streams-wordcount-ce362670-11ea-4d4d-843e-33f3f914e2ea-StreamThread-1-consumer-47315a47-6da2-4099-8009-88cd27cfa2e4 /127.0.0.1      streams-wordcount-ce362670-11ea-4d4d-843e-33f3f914e2ea-StreamThread-1-consumer
+streams-wordcount streams-wordcount-KSTREAM-AGGREGATE-STATE-STORE-0000000003-repartition 1          1               1               0               streams-wordcount-ce362670-11ea-4d4d-843e-33f3f914e2ea-StreamThread-1-consumer-47315a47-6da2-4099-8009-88cd27cfa2e4 /127.0.0.1      streams-wordcount-ce362670-11ea-4d4d-843e-33f3f914e2ea-StreamThread-1-consumer
+streams-wordcount streams-wordcount-KSTREAM-AGGREGATE-STATE-STORE-0000000003-repartition 2          3               3               0               streams-wordcount-ce362670-11ea-4d4d-843e-33f3f914e2ea-StreamThread-1-consumer-47315a47-6da2-4099-8009-88cd27cfa2e4 /127.0.0.1      streams-wordcount-ce362670-11ea-4d4d-843e-33f3f914e2ea-StreamThread-1-consumer
+[OK]    6 partitions suivies, aucun retard
+
+===== Redemarrer sans perdre les compteurs =====
+WordCountDemo arrete, puis relance
+Etat local supprime : seule la sauvegarde changelog peut restaurer le compteur
+paymentfailed : 1
+paymentsucceeded : 1
+paymentsucceeded : 2
+bookingcancelled : 1
+paymentsucceeded : 3
+paymentfailed : 2
+[OK]    paymentfailed : 2 (etat restaure depuis le changelog)
+[OK]    paymentfailed : 1 n'est pas reemis
+
+===== Nettoyage de l'application =====
+Le groupe Streams reste actif jusqu'a l'expiration de sa session (45 s au plus).
+Reset-offsets for input topics [streams-plaintext-input]
+Following input topics offsets will be reset to (for consumer group streams-wordcount)
+Topic: streams-plaintext-input Partition: 2 Offset: 0
+Topic: streams-plaintext-input Partition: 0 Offset: 0
+Topic: streams-plaintext-input Partition: 1 Offset: 0
+Done.
+Deleting inferred internal topics [streams-wordcount-KSTREAM-AGGREGATE-STATE-STORE-0000000003-changelog, streams-wordcount-KSTREAM-AGGREGATE-STATE-STORE-0000000003-repartition]
+Done.
+__consumer_offsets
+streams-pipe-output
+streams-plaintext-input
+[OK]    reinitialisation reussie
+[OK]    plus aucun topic streams-wordcount
+
+BILAN TP7 : 13 verifications, 0 echec(s)

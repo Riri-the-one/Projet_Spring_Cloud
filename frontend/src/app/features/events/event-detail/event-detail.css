@@ -1,0 +1,18 @@
+.back-link { display: inline-flex; align-items: center; gap: .45rem; font-size: .93rem; margin-bottom: 1rem; }
+.detail { border: 1px solid var(--line); border-radius: 18px; overflow: hidden; background: var(--surface); }
+.detail-cover { min-height: 240px; padding: clamp(1.4rem, 4vw, 2.5rem); display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-end; gap: .8rem; box-shadow: inset 0 -95px 110px #0d0b19b0; }
+.detail-cover h1 { font-size: clamp(2rem, 5vw, 3.2rem); overflow-wrap: anywhere; text-shadow: 0 2px 15px #0d0b19; }
+.detail-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(230px, 310px); gap: 2rem; padding: clamp(1.2rem, 4vw, 2.5rem); }
+.detail-body h2 { font-size: 1.22rem; margin-bottom: 1.1rem; }
+.description p { color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; }
+.information { border: 1px solid var(--line); background: #100d1e; border-radius: 12px; padding: 1.15rem; }
+dl { margin: 0; display: grid; gap: 1rem; }
+dl div + div { border-top: 1px solid var(--line); padding-top: 1rem; }
+dt { font-size: .8rem; color: var(--muted); }
+dd { margin: .25rem 0 0; font-weight: 650; overflow-wrap: anywhere; }
+.tariff dd { font-size: 1.4rem; color: var(--accent-text); }
+@media (max-width: 720px) { .detail-body { grid-template-columns: 1fr; gap: 1.4rem; } }
+.booking-button {
+  margin-top: 1.5rem;
+  width: 100%;
+}

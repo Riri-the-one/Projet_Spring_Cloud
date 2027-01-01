@@ -1,0 +1,180 @@
+
+===== Exercice 1 - Creer et decrire un topic =====
+WARNING: Due to limitations in metric names, topics with a period ('.') or underscore ('_') could collide. To avoid issues it is best to use either, but not both.
+Created topic ticketflow.payment.succeeded.
+WARNING: Due to limitations in metric names, topics with a period ('.') or underscore ('_') could collide. To avoid issues it is best to use either, but not both.
+Created topic ticketflow.payment.failed.
+WARNING: Due to limitations in metric names, topics with a period ('.') or underscore ('_') could collide. To avoid issues it is best to use either, but not both.
+Created topic ticketflow.booking.cancelled.
+__consumer_offsets
+streams-pipe-output
+streams-plaintext-input
+ticketflow.booking.cancelled
+ticketflow.payment.failed
+ticketflow.payment.succeeded
+[OK]    les trois topics du TP existent
+Topic: ticketflow.payment.succeeded	TopicId: 1PsoCZYTTjqv4U4vQRpI7Q	PartitionCount: 3	ReplicationFactor: 1	Configs: 
+	Topic: ticketflow.payment.succeeded	Partition: 0	Leader: 1	Replicas: 1	Isr: 1	Elr: 	LastKnownElr: 
+	Topic: ticketflow.payment.succeeded	Partition: 1	Leader: 1	Replicas: 1	Isr: 1	Elr: 	LastKnownElr: 
+	Topic: ticketflow.payment.succeeded	Partition: 2	Leader: 1	Replicas: 1	Isr: 1	Elr: 	LastKnownElr: 
+[OK]    3 partitions, replication 1, leader 1
+Error while executing topic command : Unable to replicate the partition 3 time(s): The target replication factor of 3 cannot be reached because only 1 broker(s) are registered.
+[OK]    replication-factor 3 refuse avec un seul broker
+
+===== Exercice 2 - Produire et consommer =====
+{"bookingId":1,"amount":300.00}
+{"bookingId":2,"amount":150.00}
+{"bookingId":3,"amount":90.00}
+[OK]    les 3 messages arrivent chez le consommateur en attente
+[OK]    relecture avec --from-beginning : 3 messages (lire ne supprime rien)
+[OK]    relecture sans --from-beginning : aucun message
+
+===== Exercice 3 - Cles, partitions et offsets =====
+Partition:0	Offset:0	null	{"bookingId":1,"amount":300.00}
+Partition:0	Offset:1	null	{"bookingId":2,"amount":150.00}
+Partition:0	Offset:2	null	{"bookingId":3,"amount":90.00}
+Partition:0	Offset:3	booking-10	{"event":"PaymentSucceeded","bookingId":10}
+Partition:0	Offset:4	booking-10	{"event":"BookingConfirmed","bookingId":10}
+Partition:0	Offset:5	booking-10	{"event":"TicketIssued","bookingId":10}
+Partition:1	Offset:0	booking-11	{"event":"PaymentSucceeded","bookingId":11}
+Partition:1	Offset:1	booking-12	{"event":"PaymentSucceeded","bookingId":12}
+Partition:1	Offset:2	booking-11	{"event":"BookingConfirmed","bookingId":11}
+Partition:1	Offset:3	booking-12	{"event":"BookingConfirmed","bookingId":12}
+Partition:1	Offset:4	booking-11	{"event":"TicketIssued","bookingId":11}
+[OK]    meme cle = meme partition
+[OK]    ordre conserve pour booking-10
+ticketflow.payment.succeeded:0:6
+ticketflow.payment.succeeded:1:5
+ticketflow.payment.succeeded:2:0
+[OK]    somme des offsets de fin = 11 (3 + 8)
+[OK]    offsets de debut = 0
+Partition la plus remplie : 0 ; lecture de 2 messages a partir de l'offset 1
+Offset:1	{"bookingId":2,"amount":150.00}
+Offset:2	{"bookingId":3,"amount":90.00}
+[OK]    lecture ciblee : offsets 1 et 2
+
+===== Exercice 4 - Groupes, reequilibrage, lag, rejeu =====
+
+GROUP                TOPIC                        PARTITION  CURRENT-OFFSET  LOG-END-OFFSET  LAG             CONSUMER-ID                                           HOST            CLIENT-ID
+notification-service ticketflow.payment.succeeded 0          6               6               0               console-consumer-0c311cb1-2363-4b15-a7cc-5ccd51c00861 /127.0.0.1      console-consumer
+notification-service ticketflow.payment.succeeded 1          5               5               0               console-consumer-0c311cb1-2363-4b15-a7cc-5ccd51c00861 /127.0.0.1      console-consumer
+notification-service ticketflow.payment.succeeded 2          0               0               0               console-consumer-e0de090c-217c-40ef-93da-cdfd9bfe8d9d /127.0.0.1      console-consumer
+[OK]    2 membres se partagent les 3 partitions (2 + 1)
+[OK]    lag = 0 apres lecture
+-- T1
+Partition:0	booking-21	{"event":"PaymentSucceeded"}
+Partition:0	booking-21	{"event":"BookingConfirmed"}
+-- T2
+Partition:2	booking-20	{"event":"PaymentSucceeded"}
+Partition:2	booking-22	{"event":"PaymentSucceeded"}
+Partition:2	booking-20	{"event":"BookingConfirmed"}
+Partition:2	booking-22	{"event":"BookingConfirmed"}
+[OK]    6 messages livres une seule fois au groupe
+[OK]    chaque cle arrive dans un seul terminal
+[OK]    arret de T2 : T1 possede les 3 partitions
+[OK]    tous les nouveaux messages arrivent dans T1
+[OK]    retour de T2 : le groupe se reequilibre a 2 membres
+
+Consumer group 'notification-service' has no active members.
+
+GROUP                TOPIC                        PARTITION  CURRENT-OFFSET  LOG-END-OFFSET  LAG             CONSUMER-ID     HOST            CLIENT-ID
+notification-service ticketflow.payment.succeeded 0          8               11              3               -               -               -
+notification-service ticketflow.payment.succeeded 2          5               5               0               -               -               -
+notification-service ticketflow.payment.succeeded 1          7               9               2               -               -               -
+[OK]    groupe arrete : lag total = 5
+[OK]    reprise : exactement les 5 messages manques
+[OK]    lag revenu a 0
+[OK]    le groupe analytics recoit tout l'historique (25 messages)
+console-consumer-53082
+console-consumer-78481
+streams-wordcount
+console-consumer-86835
+notification-service
+streams-pipe
+console-consumer-27646
+analytics
+console-consumer-73012
+console-consumer-97369
+console-consumer-79717
+console-consumer-40180
+console-consumer-72648
+console-consumer-52067
+console-consumer-51103
+[OK]    les deux groupes sont listes
+
+GROUP                          TOPIC                          PARTITION  NEW-OFFSET     
+notification-service           ticketflow.payment.succeeded   0          0              
+notification-service           ticketflow.payment.succeeded   2          0              
+notification-service           ticketflow.payment.succeeded   1          0              
+[OK]    dry-run : rien ne change
+
+GROUP                          TOPIC                          PARTITION  NEW-OFFSET     
+notification-service           ticketflow.payment.succeeded   0          0              
+notification-service           ticketflow.payment.succeeded   2          0              
+notification-service           ticketflow.payment.succeeded   1          0              
+[OK]    execute : lag = 25 (tout l'historique)
+
+Warning: Consumer group 'notification-service' is rebalancing.
+
+GROUP                CONSUMER-ID                                           HOST            CLIENT-ID        #PARTITIONS     
+notification-service console-consumer-83ee0054-199f-4bf0-bfce-9423d48d0c97 /127.0.0.1      console-consumer 1               
+notification-service console-consumer-a119abb2-b2dc-45c5-939a-3f79c9a4b8be /127.0.0.1      console-consumer 1               
+notification-service console-consumer-4587eec4-9839-43cb-8b8b-d926505221c1 /127.0.0.1      console-consumer 0               
+notification-service console-consumer-45101fa5-239b-455c-837f-db9e0b24e3ba /127.0.0.1      console-consumer 1               
+[OK]    4 consommateurs, 3 partitions : 1 reste inactif
+[OK]    rejeu : tout l'historique relu
+
+Error: Assignments can only be reset if the group 'notification-service' is inactive, but the current state is Stable.
+
+GROUP                          TOPIC                          PARTITION  NEW-OFFSET     
+[OK]    reset refuse quand le groupe est actif
+
+===== Exercice 5 - Retention et compaction =====
+Completed updating config for topic ticketflow.payment.succeeded.
+Dynamic configs for topic ticketflow.payment.succeeded are:
+  retention.ms=60000 sensitive=false synonyms={DYNAMIC_TOPIC_CONFIG:retention.ms=60000}
+[OK]    retention.ms=60000 en configuration dynamique
+Completed updating config for topic ticketflow.payment.succeeded.
+[OK]    valeur par defaut restauree
+WARNING: Due to limitations in metric names, topics with a period ('.') or underscore ('_') could collide. To avoid issues it is best to use either, but not both.
+Created topic ticketflow.booking.status.
+booking-30	PENDING
+booking-30	CONFIRMED
+booking-30	CANCELLED
+[OK]    topic compacte : dernier etat = CANCELLED
+
+===== Exercice 7 - Scenario TicketFlow =====
+-- T1
+Partition:0	booking-41	{"event":"PaymentSucceeded"}
+Partition:0	booking-41	{"event":"BookingConfirmed"}
+Partition:0	booking-41	{"event":"TicketIssued"}
+Partition:1	booking-40	{"event":"PaymentSucceeded"}
+Partition:1	booking-42	{"event":"PaymentSucceeded"}
+Partition:1	booking-40	{"event":"BookingConfirmed"}
+Partition:1	booking-42	{"event":"BookingConfirmed"}
+Partition:1	booking-40	{"event":"TicketIssued"}
+Partition:1	booking-42	{"event":"TicketIssued"}
+-- T2
+[OK]    9 evenements recus
+[OK]    ordre correct pour chaque reservation
+[OK]    chaque reservation dans un seul terminal
+[OK]    apres l'arret de T1, T2 recoit booking-40
+[OK]    T2 possede toutes les partitions
+
+BILAN TP6 : 36 verifications, 0 echec(s)
+
+===== Exercice 6 - Listeners et reseau Docker =====
+[OK]    kafka:19092 depuis un autre conteneur : reponse du broker
+[2026-12-26 20:49:56,407] WARN [AdminClient clientId=adminclient-1] Connection to node 1 (localhost/127.0.0.1:9092) could not be established. Node may not be available. (org.apache.kafka.clients.NetworkClient)
+[2026-12-26 20:49:56,531] WARN [AdminClient clientId=adminclient-1] Connection to node 1 (localhost/127.0.0.1:9092) could not be established. Node may not be available. (org.apache.kafka.clients.NetworkClient)
+[2026-12-26 20:49:56,737] WARN [AdminClient clientId=adminclient-1] Connection to node 1 (localhost/127.0.0.1:9092) could not be established. Node may not be available. (org.apache.kafka.clients.NetworkClient)
+[OK]    kafka:9092 depuis un autre conteneur : echec, le broker renvoie vers localhost:9092
+
+===== Section 9 - Arret puis redemarrage =====
+ticketflow.payment.succeeded:0:14
+ticketflow.payment.succeeded:1:18
+ticketflow.payment.succeeded:2:5
+[OK]    topics et messages conserves apres stop/start (37 messages)
+[OK]    topics du TP6 supprimes
+
+BILAN GENERAL TP6 : 0 echec(s)

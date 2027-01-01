@@ -1,0 +1,91 @@
+.customer-page {
+  max-width: 1050px;
+  margin: 30px auto;
+  padding: 0;
+  font-family: inherit;
+}
+
+.panel {
+  padding: 24px;
+  margin: 24px 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 3px 12px #00000008;
+}
+
+label {
+  display: block;
+  margin: 12px 0 6px;
+  font-weight: 600;
+}
+
+input {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 350px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  margin-bottom: 15px;
+}
+
+button {
+  border: 0;
+  padding: 12px 18px;
+  border-radius: 7px;
+  background: var(--accent);
+  color: white;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+.secondary {
+  background: #514568;
+}
+
+.danger {
+  background: #b91c1c;
+}
+
+.heading, .actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.heading {
+  justify-content: space-between;
+}
+
+.item {
+  padding: 18px;
+  margin: 15px 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-raised);
+}
+
+.ticket { display: block; margin-top: 24px; }
+
+.success, .error {
+  padding: 14px;
+  border-radius: 6px;
+}
+
+.success {
+  color: #166534;
+  background: #dcfce7;
+}
+
+.error {
+  color: #991b1b;
+  background: #fee2e2;
+}

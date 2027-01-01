@@ -1,0 +1,8 @@
+{
+  "name": "ticketflow-e2e",
+  "private": true,
+  "type": "module",
+  "description": "Parcours TP9 dans Edge, sans installer de navigateur supplémentaire",
+  "scripts": { "test": "node tp9.mjs" },
+  "dependencies": { "playwright-core": "^1.57.0" }
+}

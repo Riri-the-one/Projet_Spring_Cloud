@@ -1,0 +1,77 @@
+TicketFlow, parcours réel, 2026-12-26T22:13:08.987Z
+
+== TP1 a TP3 : gateway, Eureka, configuration
+[OK]    GET /api/events par la gateway -> 200
+[OK]    En-tete X-Served-By -> "api-gateway"
+[OK]    GET /api/customers par la gateway (8080), amina -> 200
+[OK]    GET /api/customers en direct (8081), amina -> 200
+[OK]    Services inscrits dans Eureka -> "API-GATEWAY,BOOKING-SERVICE,CUSTOMER-SERVICE,EVENT-SERVICE,NOTIFICATION-SERVICE,PAYMENT-SERVICE,TICKET-SERVICE"
+[OK]    Config Server sert customer-service -> "file:/config-repo/customer-service.yml"
+[OK]    Catalogue des routes ferme au public -> 401
+
+== TP8 : roles, sur event-service directement (8082) puis par la gateway
+[OK]    GET /api/events sans jeton -> 200
+[OK]    POST /api/events sans jeton -> 401
+[OK]    POST /api/events avec salma (CUSTOMER) -> 403
+[OK]    POST /api/events avec karim (ORGANIZER) -> 201
+[OK]    POST /api/events avec amina (ADMIN) -> 201
+[OK]    Jeton : issuer, audience, role -> "http://localhost:8180/realms/ticketflow | true | CUSTOMER"
+[OK]    Jeton falsifie (role ADMIN ajoute a la main) -> 401
+
+== TP9 : contrats utilises par Angular
+[OK]    CORS depuis http://localhost:4200 -> "200 http://localhost:4200"
+[OK]    CORS depuis http://evil.example -> "403 null"
+[OK]    Date passee : 400 avec le champ fautif -> "400 startsAt : must be a future date"
+
+== Parcours complet : evenement, reservation, paiement, billets, notification en direct
+[OK]    Flux SSE par la gateway -> "200 text/event-stream"
+[OK]    Reservation de 2 places par salma -> "201 PENDING 200"
+[OK]    Meme Idempotency-Key : meme reservation -> 115
+[OK]    Montant falsifie refuse -> 400
+[OK]    youssef ne paie pas la reservation de salma -> 403
+[OK]    Paiement simule accepte -> 200
+[OK]    Reservation confirmee par Kafka -> "CONFIRMED"
+[OK]    Billets emis -> 2
+[OK]    Notification dans la liste -> "CONFIRMATION"
+[OK]    Notification poussee en direct, sans rechargement -> true
+[OK]    karim voit la reservation recue -> true
+
+== Droits sur les reservations (TP8, pour aller plus loin)
+[OK]    POST /api/bookings sans jeton -> 401
+[OK]    youssef lit la reservation de salma -> 403
+[OK]    youssef annule la reservation de salma -> 403
+[OK]    karim (ORGANIZER) ne reserve pas -> 403
+[OK]    amina voit les reservations de tous -> true
+[OK]    salma annule la sienne -> 200
+[OK]    Annulation notifiee -> "CANCELLATION"
+[OK]    salma ne voit pas l'espace organisateur -> 403
+[OK]    amina voit le nom des organisateurs -> "karim"
+
+== Places : dernier siege, paiement refuse, concurrence
+[OK]    Complet pour youssef -> 409
+[OK]    Paiement refuse -> "200"
+[OK]    Reservation annulee par Kafka -> "CANCELLED"
+[OK]    Place liberee : youssef reserve -> 201
+[OK]    Refus : une seule notification, aucun billet -> "FAILURE / 0"
+[OK]    8 demandes simultanees pour 3 places -> "201,201,201,409,409,409,409,409"
+
+== Rejeu des evenements Kafka (memes messages publies une deuxieme fois)
+[OK]    Messages rejoues (paiement, reservation) -> "1,2"
+[OK]    Rien en double apres le rejeu -> "2 billets, 1 notification"
+[OK]    Billets dans PostgreSQL -> "2"
+[OK]    Statut inchange -> "CONFIRMED"
+[OK]    Deuxieme paiement : meme paiement renvoye -> 17
+
+== Expiration reelle d une reservation non payee
+[OK]    Expire au plus tard au debut de l evenement -> true
+[OK]    Statut EXPIRED -> "EXPIRED"
+[OK]    Places rendues a Event (retenues actives) -> "1 puis 0"
+[OK]    Paiement tardif refuse -> 409
+
+== TP5 : Event Service arrete, circuit breaker
+        appels : 503 en 1076 ms, 503 en 1112 ms, 503 en 1053 ms, 503 en 1050 ms, 503 en 1055 ms, 503 en 24 ms, 503 en 22 ms, 503 en 25 ms, 503 en 29 ms, 503 en 26 ms, 503 en 27 ms, 503 en 26 ms, 503 en 28 ms, 503 en 25 ms
+[OK]    Event arrete : toujours 503, jamais 500 -> "503"
+[OK]    Circuit ouvert : les derniers refus sont rapides -> 28
+[OK]    Event redemarre : le circuit se referme -> 201
+
+BILAN : 55 verifications, 0 echec(s)

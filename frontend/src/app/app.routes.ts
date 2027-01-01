@@ -1,16 +1,37 @@
-import { Routes } from '@angular/router';
+import { CustomerSpace } from './features/customer/customer-space/customer-space';
+import { inject } from "@angular/core";
+import { Router, Routes } from '@angular/router';
 import { EventCatalog } from './features/events/event-catalog/event-catalog';
 import { EventDetail } from './features/events/event-detail/event-detail';
-import { organizerGuard } from './core/auth/organizer.guard';
+import { authGuard, roleGuard } from './core/auth/guards';
+import { Forbidden } from './core/layout/forbidden';
 import { OrganizerConsole } from './features/events/organizer-console/organizer-console';
 
+const customerOnly = [authGuard, roleGuard('CUSTOMER')];
+const organizerOnly = [authGuard, roleGuard('ORGANIZER', 'ADMIN')];
+
 export const routes: Routes = [
+  {
+    path: 'customer', pathMatch: 'full',
+    redirectTo: ({ queryParams }) => inject(Router).createUrlTree(
+      [queryParams['eventId'] ? '/client/reservations/new' : '/client/reservations'], { queryParams }
+    ),
+  },
+  { path: 'client/reservations/new', component: CustomerSpace, canActivate: customerOnly, data: { page: 'new' }, title: 'TicketFlow – Nouvelle réservation' },
+  { path: 'client/reservations', component: CustomerSpace, canActivate: customerOnly, data: { page: 'orders' }, title: 'TicketFlow – Mes réservations' },
+  { path: 'client/tickets', component: CustomerSpace, canActivate: customerOnly, data: { page: 'tickets' }, title: 'TicketFlow – Mes billets' },
+  { path: 'client/profile', component: CustomerSpace, canActivate: customerOnly, data: { page: 'profile' }, title: 'TicketFlow – Mon profil' },
   { path: '', redirectTo: 'events', pathMatch: 'full' },
-  { path: 'events', component: EventCatalog },
-  { path: 'events/:id', component: EventDetail },
+  { path: 'events', component: EventCatalog, title: 'TicketFlow – Événements' },
+  { path: 'events/:id', component: EventDetail, title: 'TicketFlow – Événement' },
   {
     path: 'organizer/events',
-    component: OrganizerConsole,
-    canActivate: [organizerGuard],
+    component: OrganizerConsole, title: 'TicketFlow – Espace organisateur',
+    canActivate: organizerOnly,
   },
+  // Adresses utilisées par l'énoncé du TP9.
+  { path: 'organizer', pathMatch: 'full', redirectTo: 'organizer/events' },
+  { path: 'my-bookings', pathMatch: 'full', redirectTo: 'client/reservations' },
+  { path: 'forbidden', component: Forbidden, title: 'TicketFlow – Accès refusé' },
+  { path: '**', redirectTo: 'events' },
 ];

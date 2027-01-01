@@ -1,0 +1,16 @@
+TP9 dans Edge, 2026-12-26T22:18:58.472Z
+[OK]    karim : /organizer redirige vers Keycloak avec PKCE S256 -> client_id=web-frontend
+[OK]    karim : retour sur la page demandée, rôle ORGANIZER visible
+[OK]    karim : date passée, le détail du serveur est affiché
+[OK]    karim : crée puis publie un événement
+[OK]    Visiteur : catalogue public sans jeton
+[OK]    salma : /my-bookings, connexion, puis retour sur Mes réservations
+[OK]    salma : l'espace organisateur est refusé
+[OK]    salma : réserve depuis le catalogue, avec le jeton
+[OK]    salma : paiement, la cloche s’allume sans recharger la page
+[OK]    salma : billet avec QR code
+[OK]    karim : voit la réservation de salma
+[OK]    amina : tous les événements, avec le nom de l’organisateur
+[OK]    salma : déconnexion, flux coupé, puis mot de passe redemandé
+[OK]    salma se déconnecte, youssef prend sa place
+BILAN TP9 navigateur : 0 echec(s)

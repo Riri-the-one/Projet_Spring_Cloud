@@ -24,7 +24,7 @@ class NotificationCoreTest {
         var n=notifications.findById(c.eventId()).orElseThrow();assertThat(n.getStatus()).isEqualTo(Notification.Status.SENT);assertThat(n.getAttempts()).isEqualTo(3);
         assertThat(receipts.findById(c.eventId())).isPresent();
     }
-    @Test void replayDoesNotCreateAnotherDeliveryAndConflictingPayloadCannotChangeOwner(){
+    @org.junit.jupiter.api.RepeatedTest(50) void replayDoesNotCreateAnotherDeliveryAndConflictingPayloadCannotChangeOwner(){
         var c=fixture();inbox.accept(c);worker.deliver(c.eventId());worker.deliver(c.eventId());worker.deliver(c.eventId());
         inbox.accept(c);worker.deliver(c.eventId());assertThat(notifications.findById(c.eventId()).orElseThrow().getAttempts()).isEqualTo(3);
         assertThatThrownBy(()->inbox.accept(new NotificationCommand(c.eventId(),c.bookingId(),999,c.kind(),c.occurredAt()))).isInstanceOf(NotificationInbox.Conflict.class);

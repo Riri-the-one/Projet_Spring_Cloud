@@ -74,4 +74,38 @@ class NotificationApiTest extends NotificationJwtSupport {
         var health=call("GET","/actuator/health",null);assertThat(health.statusCode()).isEqualTo(200);assertThat(health.body()).doesNotContain("components","details");
         assertThat(call("GET","/api/notifications/me?page=-1",tokenFor("owner","CUSTOMER")).statusCode()).isEqualTo(400);
     }
+    /** TP9, step 10: the owner is told without polling; another customer is not. */
+    @Test void ownerReceivesTheSentNotificationOnTheStream()throws Exception{
+        assertThat(call("GET","/api/notifications/stream",null).statusCode()).isEqualTo(401);
+        assertThat(call("GET","/api/notifications/stream",tokenFor("owner","ORGANIZER")).statusCode()).isEqualTo(403);
+        assertThat(call("GET","/api/notifications/stream",tokenFor("missing","CUSTOMER")).statusCode()).isEqualTo(404);
+        var owner=new java.util.concurrent.LinkedBlockingQueue<String>();var other=new java.util.concurrent.LinkedBlockingQueue<String>();
+        try(var a=stream("owner",owner);var b=stream("other",other)){
+            assertThat(owner.poll(5,java.util.concurrent.TimeUnit.SECONDS)).isEqualTo("event:connected");
+            assertThat(other.poll(5,java.util.concurrent.TimeUnit.SECONDS)).isEqualTo("event:connected");
+            var c=new NotificationCommand(UUID.randomUUID(),77,123,NotificationCommand.Kind.CONFIRMATION,Instant.now());
+            inbox.accept(c);worker.deliver(c.eventId()); // first attempt fails (simulated), nothing may be announced
+            assertThat(call("POST","/api/notifications/"+c.eventId()+"/retry",tokenFor("admin","ADMIN")).statusCode()).isEqualTo(200);
+            assertThat(owner).noneMatch(l->l.contains("notification"));
+            worker.deliver(c.eventId());
+            var received=new StringBuilder();
+            for(String line;!received.toString().contains(c.eventId().toString())&&(line=owner.poll(5,java.util.concurrent.TimeUnit.SECONDS))!=null;)received.append(line).append('\n');
+            assertThat(received).contains("event:notification",c.eventId().toString(),"CONFIRMATION");
+            assertThat(other).noneMatch(l->l.contains(c.eventId().toString()));
+        }
+    }
+    @Test void streamClosesWhenTheTokenExpires()throws Exception{
+        // Already expired but inside the 30 s clock tolerance: the stream opens, then ends after its 1 s minimum.
+        String jwt=token(KEY,JWSAlgorithm.RS256,c->c.subject("owner").issueTime(Date.from(Instant.now().minusSeconds(60))).expirationTime(Date.from(Instant.now().minusSeconds(10))),"CUSTOMER");
+        var response=java.util.concurrent.CompletableFuture.supplyAsync(()->{try{return call("GET","/api/notifications/stream",jwt);}catch(Exception e){throw new IllegalStateException(e);}});
+        assertThat(response.get(40,java.util.concurrent.TimeUnit.SECONDS).body()).contains("event:connected");
+    }
+    private AutoCloseable stream(String subject,Queue<String> lines)throws Exception{
+        var response=HttpClient.newHttpClient().send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:"+port+"/api/notifications/stream"))
+            .header("Authorization","Bearer "+tokenFor(subject,"CUSTOMER")).build(),HttpResponse.BodyHandlers.ofInputStream());
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(response.headers().firstValue("Content-Type").orElse("")).startsWith("text/event-stream");
+        Thread.startVirtualThread(()->{try(var r=new java.io.BufferedReader(new java.io.InputStreamReader(response.body()))){for(String l;(l=r.readLine())!=null;)if(!l.isBlank())lines.add(l);}catch(java.io.IOException closed){}});
+        return response.body();
+    }
 }

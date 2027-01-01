@@ -8,7 +8,7 @@ on:
       - 'infra/postgresql/tools/*notification*'
       - '.github/workflows/notification-ci.yml'
   push:
-    branches: [main]
+    branches: [main, 'integration/**']
 jobs:
   notification-postgresql-kafka:
     runs-on: ubuntu-latest

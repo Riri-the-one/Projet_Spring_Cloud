@@ -1,6 +1,31 @@
 # TicketFlow
 
-Contribution Arij et démonstration Windows : [guide de livraison final](docs/ARIJ_FINAL_DELIVERY.md).
+Plateforme de billetterie en microservices : un organisateur publie un événement, un client réserve et paie, puis reçoit ses billets et une notification en direct.
+
+Projet universitaire d'Arij, Salma, Manar et Zainab.
+
+| Je veux | Document |
+| --- | --- |
+| Lancer l'application | [Guide de lancement](docs/reprise-tp1-tp9/GUIDE_LANCEMENT.md) |
+| Présenter les TP1 à TP9 | [Guide de démonstration](docs/reprise-tp1-tp9/05_GUIDE_DEMONSTRATION.md) |
+| Voir ce qui est validé et testé | [Validation](docs/reprise-tp1-tp9/03_VALIDATION_TP1_TP9.md), [tests et preuves](docs/reprise-tp1-tp9/04_TESTS_ET_PREUVES.md) |
+| Trouver un autre document | [Index de la documentation](docs/README.md) |
+
+## Démarrage rapide (Windows, Docker Desktop, JDK 21, Node.js 24)
+
+```powershell
+git clone https://github.com/Riri-the-one/Projet_Spring_Cloud.git
+```
+
+```powershell
+Set-Location Projet_Spring_Cloud
+```
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\Start-Reprise.ps1
+```
+
+L'application s'ouvre sur http://localhost:4200. Les comptes de démonstration et les autres adresses sont dans le guide de lancement.
 
 **A hands-on reference project for learning Spring Cloud and microservices, built around a real-world ticket booking platform.**
 
@@ -29,126 +54,78 @@ composants déjà présents des éléments planifiés et des choix restant à va
 
 ## Architecture
 
-Le guide pratique en français [Gateway et Docker d'Arij](docs/ARIJ_GATEWAY_DOCKER.md)
-décrit les six services, les routes explicites `/api/customers`, `/api/events`, `/api/bookings`,
-les modes Config Server native/Git et les commandes PowerShell de démonstration.
-La [phase 1 Keycloak/JWT](docs/ARIJ_SECURITY_KEYCLOAK.md) protège maintenant le Gateway.
-La [phase 2A Customer](docs/ARIJ_CUSTOMER_IDENTITY.md) ajoute la validation JWT directe et la propriété
-des profils. Les contrôles métier Event/Booking restent à réaliser.
+```mermaid
+flowchart LR
+    Angular -->|OAuth2 code + PKCE| Keycloak
+    Angular -->|JWT| Gateway
+    Gateway --> Customer & Event & Booking & Payment & Ticket & Notification
+    Booking -->|OpenFeign + circuit breaker| Event & Customer
+    Payment -->|Outbox| Kafka
+    Booking <-->|Outbox| Kafka
+    Kafka --> Ticket & Notification
+    Notification -->|SSE| Angular
+```
 
-L'[infrastructure PostgreSQL optionnelle](docs/ARIJ_POSTGRESQL_INFRA.md) prépare trois bases isolées
-avec un volume persistant. Elle s'active via un overlay/profil explicite ; les services restent en H2
-jusqu'aux migrations de leurs propriétaires. [Coordination Manar/Salma](docs/ARIJ_POSTGRESQL_COORDINATION.md).
+Chaque service s'enregistre dans Eureka, lit sa configuration dans Config Server et possède sa propre base PostgreSQL.
 
 | Module | Role | Key technology | Status |
 |---|---|---|---|
-| `customer-service` | Customer profiles, JWT identity and ownership | Spring MVC, JPA, Spring Security | Security phase 2A |
-| `api-gateway` | Explicit load-balanced routes, JWT and role checks | Spring Cloud Gateway WebFlux, Spring Security | Security phase 1 |
-| `discovery-server` | Service registry | Eureka | Done |
+| `customer-service` | Customer profiles, JWT identity and ownership | Spring MVC, JPA, Spring Security | Implemented |
+| `api-gateway` | Explicit load-balanced routes, JWT and role checks | Spring Cloud Gateway WebFlux, Spring Security | Implemented |
+| `discovery-server` | Service registry | Eureka | Implemented |
 | `event-service` | Events and seats catalog | Spring Web, JPA | Implemented |
 | `config-server` | Centralized configuration (Git / native demo) | Spring Cloud Config | Implemented |
 | `booking-service` | Booking and seat locking | OpenFeign, Resilience4J | Implemented |
-| `payment-service` | Simulated payment provider (random failures) | Resilience4J | Planned |
-| `notification-service` | Confirmation emails/SMS | Kafka consumer | Planned |
-| `web-frontend` | Event catalog and customer booking journey | Angular | Planned |
+| `payment-service` | Simulated payment provider | Outbox, Kafka producer | Implemented |
+| `ticket-service` | Tickets issued after confirmation | Kafka consumer | Implemented |
+| `notification-service` | Simulated notifications and live stream (SSE) | Kafka consumer | Implemented |
+| `frontend` | Catalog, customer and organizer areas, Keycloak login | Angular | Implemented |
 | `ai-assistant-service` | Read-only assistant via Telegram | Cloud AI provider + Telegram Bot API (to be confirmed) | Planned |
-
-## Roadmap
-
-Each step has a Git tag and a lesson in `docs/lessons/`.
-
-| Tag | Content |
-|---|---|
-| `step-00-setup` | Parent POM, repo structure, CI |
-| `step-01-customer-service` | First business service |
-| `step-02-gateway-static` | Gateway with static routes |
-| `step-03-discovery` | Eureka + load-balanced routing |
-| `step-04-event-service` | Second business service |
-| `step-05-config` | Config Server |
-| `step-06-booking-feign` | booking-service + OpenFeign |
-| `step-07-resilience` | payment-service + Resilience4J |
-| `step-08-kafka` | Events + notification-service |
-| `step-09-saga` | Saga, Outbox, idempotency |
-| `step-10-security` | Keycloak (customer-service integration) |
-| `step-11-observability` | Tracing and metrics |
-| `step-12-ai` | Spring AI |
-
-To follow a lesson, check out its tag: `git checkout step-01-customer-service`.
 
 ## Tech stack
 
 Java 21 · Spring Boot 4 · Spring Cloud 2025.1 · Resilience4J · Apache Kafka ·
-PostgreSQL · Docker / Docker Compose · Spring AI (later)
+PostgreSQL · Keycloak · Angular 21 · Docker Compose
 
 ## Repository structure
 
-    ticketflow/
-    ├── docs/            # lessons, ADRs, templates
-    ├── infra/           # docker-compose and infrastructure config
-    ├── infra/config-demo/ # native development configuration; Git repo is external
-    └── services/        # one folder per microservice, each with its own README
+    ├── services/          # un dossier par microservice
+    ├── frontend/          # application Angular
+    ├── infra/             # Docker Compose, Keycloak, Kafka, PostgreSQL, configuration native
+    ├── tp/                # exercices Kafka des TP6 et TP7, isolés de l'application
+    ├── tools/             # scripts de lancement, de démonstration et de test
+    └── docs/              # guides, validation des TP, historique par lot
 
-Every module is independently runnable and testable, and documents itself in
-its own `README.md`.
-
-## Getting started
-
-Prerequisites: JDK 21, Maven (or the included wrapper), Docker.
-
-    git clone https://github.com/Riri-the-one/Projet_Spring_Cloud.git
-    cd Projet_Spring_Cloud
-    ./mvnw -B -ntp verify
-
-PowerShell : `.\mvnw.cmd -B -ntp verify`. Avec Docker Desktop (conteneurs Linux) :
+## Tests
 
 ```powershell
-docker compose -f infra/docker-compose.yml config --quiet
-docker compose -f infra/docker-compose.yml up -d --build --wait --wait-timeout 300
-node tools/Test-KeycloakIntegration.mjs
+.\mvnw.cmd -B -ntp verify
 ```
 
-Le test OIDC nécessite Node.js 22 ou plus et utilise Code + PKCE avec trois comptes fictifs.
-Compose utilise le mode native local, six services, Keycloak 26.8.2 et H2. Le mode TP3/Git
-nécessite l'URL réelle `CONFIG_GIT_URI` et l'overlay `infra/docker-compose.git.yml`.
+```powershell
+Push-Location frontend; npm ci; npm run build; npm test -- --watch=false; Pop-Location
+```
 
-## Ticket Service — premier lot
+Avec l'application démarrée, le parcours réel complet :
 
-Le [module Ticket](services/ticket-service/README.md) fournit le cœur d'émission
-idempotente et une consultation JWT protégée via Gateway. Son
-[stockage PostgreSQL dédié](docs/ARIJ_TICKET_PERSISTENCE_GATEWAY.md) est activable
-explicitement ; H2 reste disponible et aucune émission réseau n'est activée. Le
-[contrat BookingConfirmed proposé](docs/ARIJ_TICKET_BOOKING_CONTRACT.md) attend Salma.
+```powershell
+node tools/test-reprise.mjs
+```
 
-## Customer PostgreSQL optionnel
+## Configuration
 
-Customer peut utiliser la base PostgreSQL existante via un overlay explicite, avec
-Flyway et validation du schéma. Le mode H2 reste disponible. Voir le
-[guide Customer PostgreSQL](docs/ARIJ_CUSTOMER_POSTGRESQL.md).
+| Fichier Compose | Usage |
+| --- | --- |
+| `infra/docker-compose.reprise.yml` | **application complète** pour la démonstration (PostgreSQL, Kafka, Keycloak, Angular), lancée par `tools/Start-Reprise.ps1` |
+| `infra/docker-compose.yml` et ses fichiers complémentaires | pile de développement assemblée par lots, utilisée par la CI |
+| `tp/tp6-tp7-kafka/docker-compose.yml` | broker séparé des TP6 et TP7 |
 
-## Kafka local optionnel
-
-Le broker KRaft est activé explicitement par `infra/docker-compose.kafka.yml` et le
-profil `kafka`. Les services existants restent indépendants de Kafka.
-Voir le [guide PowerShell et les tests réels](docs/ARIJ_KAFKA_INFRA.md) et les
-[contrats proposés aux producteurs métier](docs/ARIJ_KAFKA_CONTRACTS.md).
+Les deux piles utilisent les mêmes ports : n'en démarrer qu'une à la fois. Les variables sont décrites dans [`.env.example`](.env.example). Les mots de passe des bases sont générés localement et ignorés par Git. Les comptes du cours (`salma`, `youssef`, `karim`, `amina`, console Keycloak `admin`) sont publics et réservés à une démonstration sur `localhost`.
 
 ## Who is this for?
 
 Java developers who know Spring Boot basics and want to move into
 microservices, and anyone preparing for backend or architecture interviews.
-
-<!--
-## Contributing
-
-Contributions, issues and exercises are welcome. A `CONTRIBUTING.md` will be
-added soon.
--->
-
-## Notification Service indépendant
-
-Le [guide Notification](docs/ARIJ_NOTIFICATION_SERVICE.md) décrit PostgreSQL isolé,
-inbox Kafka technique, déduplication, canal simulé et reprises durables. Aucun
-consommateur Booking/Payment n'est branché sans contrat validé.
 
 ## License
 

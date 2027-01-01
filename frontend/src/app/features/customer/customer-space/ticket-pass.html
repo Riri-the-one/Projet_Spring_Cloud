@@ -1,0 +1,27 @@
+<div class="pass">
+  <section>
+    <header>TicketFlow <span>{{ ticket().status }}</span></header>
+    <h3>{{ title() }}</h3>
+    <p>Réservation : {{ ticket().bookingId }}</p>
+    <dl>
+      @for (field of fields(); track field[0]) {
+        <div><dt>{{ field[0] }}</dt><dd>{{ field[1] }}</dd></div>
+      }
+    </dl>
+    <small>{{ ticket().id }}</small>
+  </section>
+  @if (qr()) {
+    <aside>
+      <img [src]="qr()" alt="QR code de contrôle du billet" />
+      <strong>À présenter à l’entrée</strong>
+      <small>Ne partagez pas ce code</small>
+    </aside>
+  }
+</div>
+@if (qr()) {
+  <footer>
+    <button (click)="download()">Télécharger le PDF</button>
+    <button class="tf-secondary" (click)="print()">Imprimer</button>
+  </footer>
+}
+@if (error()) { <p role="alert">{{ error() }}</p> }

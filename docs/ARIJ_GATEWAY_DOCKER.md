@@ -109,7 +109,7 @@ Ne jamais mettre de token dans une URL versionnée. L'authentification d'un dép
 
 ## Lancer Docker depuis PowerShell
 
-Depuis `C:\Users\bouta\Projet_Spring_Cloud`, avec Docker Desktop démarré en mode conteneurs Linux :
+Depuis la racine du dépôt, avec Docker Desktop démarré en mode conteneurs Linux :
 
 ```powershell
 docker version

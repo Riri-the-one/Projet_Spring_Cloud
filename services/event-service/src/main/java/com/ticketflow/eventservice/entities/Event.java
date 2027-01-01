@@ -30,6 +30,9 @@ public class Event {
     @Column(name = "owner_subject", length = 255, updatable = false)
     private String ownerSubject;
 
+    /** Display name only, copied from the token at creation; never used for authorization. */
+    @Column(name = "owner_name", length = 255, updatable = false)
+    private String ownerName;
 
     @Column(nullable = false, length = 150)
     private String title;
@@ -75,6 +78,11 @@ public class Event {
         this(title, description, venue, startsAt, price, capacity);
         this.ownerIssuer = ownerIssuer;
         this.ownerSubject = ownerSubject;
+    }
+    public Event(String title, String description, String venue, Instant startsAt,
+                 BigDecimal price, int capacity, String ownerIssuer, String ownerSubject, String ownerName) {
+        this(title, description, venue, startsAt, price, capacity, ownerIssuer, ownerSubject);
+        this.ownerName = ownerName;
     }
     /**
      * Business rules on update:
