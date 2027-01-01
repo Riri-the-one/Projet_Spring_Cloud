@@ -1,0 +1,18 @@
+.assistant { max-width: 54rem; margin: auto; display: grid; gap: 1rem; }
+.assistant-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; }
+.assistant-heading h1 { font-size: clamp(1.55rem, 4vw, 2rem); }
+.assistant-heading p { color: var(--muted); margin-top: .45rem; }
+.conversation { min-height: 25rem; max-height: 60vh; overflow-y: auto; border: 1px solid var(--line); border-radius: var(--radius); padding: 1.2rem; background: var(--surface); display: flex; flex-direction: column; gap: 1rem; }
+.welcome { margin: auto; text-align: center; max-width: 33rem; }
+.welcome h2 { font-size: 1.2rem; margin-bottom: 1rem; }
+.suggestions { display: flex; justify-content: center; flex-wrap: wrap; gap: .6rem; }
+.message { align-self: flex-start; max-width: 88%; border-radius: 12px; background: var(--surface-raised); padding: .8rem 1rem; overflow-wrap: anywhere; }
+.message.user { align-self: flex-end; background: #3b2860; }
+.message p { white-space: pre-wrap; }
+.speaker, .waiting { font-size: .8rem; color: var(--accent-text); }
+.recommendation { padding: .7rem 0 0; margin-top: .5rem; border-top: 1px solid var(--line); }
+.recommendation a { font-weight: 650; text-decoration: underline; }
+.composer { display: grid; gap: .5rem; }
+.composer label { font-weight: 600; }
+.actions { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
+.actions span { color: var(--muted); font-size: .8rem; margin-right: auto; }

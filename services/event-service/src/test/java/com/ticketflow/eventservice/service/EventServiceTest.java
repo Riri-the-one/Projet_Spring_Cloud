@@ -29,6 +29,9 @@ class EventServiceTest {
     @Mock
     EventRepo repo;
 
+    @Mock
+    EventAudit audit;
+
     @InjectMocks
     EventService service;
 

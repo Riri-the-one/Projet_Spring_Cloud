@@ -2,6 +2,11 @@ package com.ticketflow.eventservice.service;
 
 import com.ticketflow.eventservice.dto.EventRequest;
 import com.ticketflow.eventservice.entities.Event;
+import com.ticketflow.eventservice.entities.CategorieEvenement;
+import java.time.Instant;
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import jakarta.persistence.criteria.Predicate;
 import com.ticketflow.eventservice.entities.EventStatus;
 import com.ticketflow.eventservice.exceptions.EventNotFoundException;
 import com.ticketflow.eventservice.repos.EventRepo;
@@ -18,9 +23,11 @@ import org.springframework.data.domain.Sort;
 public class EventService {
 
     private final EventRepo repo;
+    private final EventAudit audit;
 
-    public EventService(EventRepo repo) {
+    public EventService(EventRepo repo, EventAudit audit) {
         this.repo = repo;
+        this.audit = audit;
     }
 
 
@@ -46,7 +53,11 @@ public class EventService {
         );
 
         event.changerCategorie(request.categorie());
-        return repo.save(event);
+        Event saved = repo.save(event);
+        if (ownerIssuer != null && ownerSubject != null) {
+            audit.record(saved.getId(), "CREATED", ownerIssuer, ownerSubject);
+        }
+        return saved;
     }
 
 
@@ -71,13 +82,24 @@ public class EventService {
         return repo.findByStatusAndVenueIgnoreCaseOrderByStartsAtAsc(EventStatus.PUBLISHED, venue.trim());
     }
     @Transactional(readOnly = true)
-    public Page<Event> searchPublished(String venue, String keyword, int page, int size) {
-        String venueFilter = venue == null ? "" : venue.trim();
-        String keywordFilter = keyword == null ? "" : keyword.trim();
-
+    public Page<Event> searchPublished(String venue, String keyword, Instant from, Instant to,
+                                       BigDecimal minPrice, BigDecimal maxPrice, CategorieEvenement categorie,
+                                       int page, int size) {
         var pageable = PageRequest.of(page, size, Sort.by("startsAt", "id"));
-
-        return repo.searchCatalog(EventStatus.PUBLISHED, venueFilter, keywordFilter, pageable);
+        return repo.findAll((root, query, cb) -> {
+            List<Predicate> filters = new ArrayList<>();
+            filters.add(cb.equal(root.get("status"), EventStatus.PUBLISHED));
+            if (venue != null && !venue.isBlank())
+                filters.add(cb.equal(cb.lower(root.get("venue")), venue.trim().toLowerCase(java.util.Locale.ROOT)));
+            if (keyword != null && !keyword.isBlank())
+                filters.add(cb.gt(cb.locate(cb.lower(root.get("title")), keyword.trim().toLowerCase(java.util.Locale.ROOT)), 0));
+            if (from != null) filters.add(cb.greaterThanOrEqualTo(root.<Instant>get("startsAt"), from));
+            if (to != null) filters.add(cb.lessThan(root.<Instant>get("startsAt"), to));
+            if (minPrice != null) filters.add(cb.greaterThanOrEqualTo(root.<BigDecimal>get("price"), minPrice));
+            if (maxPrice != null) filters.add(cb.lessThanOrEqualTo(root.<BigDecimal>get("price"), maxPrice));
+            if (categorie != null) filters.add(cb.equal(root.get("categorie"), categorie));
+            return cb.and(filters.toArray(Predicate[]::new));
+        }, pageable);
     }
     @Transactional(readOnly = true)
     public List<Event> listOwnedEvents(String issuer, String subject) {
@@ -126,12 +148,14 @@ public class EventService {
     public Event publish(Long id, String issuer, String subject, boolean admin) {
         Event event = getManageableEvent(id, issuer, subject, admin);
         event.publish();
+        if (issuer != null && subject != null) audit.record(id, "PUBLISHED", issuer, subject);
         return event;
     }
 
     public Event close(Long id, String issuer, String subject, boolean admin) {
         Event event = getManageableEvent(id, issuer, subject, admin);
         event.close();
+        if (issuer != null && subject != null) audit.record(id, "CLOSED", issuer, subject);
         return event;
     }
 }

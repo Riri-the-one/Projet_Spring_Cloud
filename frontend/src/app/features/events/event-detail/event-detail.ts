@@ -13,6 +13,7 @@ interface EventDetails {
   startsAt: string;
   price: number;
   categorie?: string | null;
+  remainingSeats?: number;
 }
 
 @Component({

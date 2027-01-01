@@ -242,6 +242,7 @@ services:
     environment:
       <<: *java-env
       SERVER_PORT: "8087"
+      ASSISTANT_GATEWAY_URL: http://api-gateway:8080
       # ASSISTANT_PROVIDER et non AI_PROVIDER : ce nom sert déjà au bot Telegram (mock ou openai).
       AI_PROVIDER: ${ASSISTANT_PROVIDER:-ollama}
       OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}

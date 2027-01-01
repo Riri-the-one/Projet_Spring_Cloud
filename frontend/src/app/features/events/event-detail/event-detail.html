@@ -48,8 +48,17 @@
             <dt>Tarif</dt>
             <dd>{{ details.price === 0 ? 'Gratuit' : details.price }}</dd>
           </div>
+          @if (details.remainingSeats !== undefined && details.remainingSeats !== null) {
+            <div>
+              <dt>Disponibilité</dt>
+              <dd [class.tf-success]="details.remainingSeats > 0">{{ details.remainingSeats === 0 ? 'Complet' : details.remainingSeats + (details.remainingSeats === 1 ? ' place restante' : ' places restantes') }}</dd>
+            </div>
+          }
         </dl>
 
+        @if (details.remainingSeats === 0) {
+          <button type="button" class="booking-button" disabled>Complet</button>
+        } @else {
         <a
           [routerLink]="['/client/reservations/new']"
           [queryParams]="{ eventId: details.id }"
@@ -57,6 +66,7 @@
         >
           Réserver des places
         </a>
+        }
 
       </aside>
     </div>

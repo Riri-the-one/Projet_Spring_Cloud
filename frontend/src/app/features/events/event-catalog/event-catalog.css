@@ -46,3 +46,10 @@
   .search-row { flex-direction: column; }
   .catalog-section { margin-top: 1.75rem; }
 }
+
+.filter-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem .8rem; margin: .9rem 0; }
+.filter-grid label { margin: 0; }
+.filter-grid input, .filter-grid select { display: block; margin-top: .25rem; }
+.filter-error, .stock.sold-out { color: var(--danger); }
+.stock { color: var(--green); font-weight: 650; }
+@media (max-width: 540px) { .filter-grid { grid-template-columns: 1fr; } }

@@ -12,6 +12,9 @@
         <a routerLink="/client/tickets" routerLinkActive="active">Mes billets</a>
         <a routerLink="/client/profile" routerLinkActive="active">Mon profil</a>
       }
+      @if (auth.isCustomer() || auth.canManageEvents()) {
+        <a routerLink="/assistant" routerLinkActive="active">Assistant IA</a>
+      }
       @if (auth.canManageEvents()) {
         <a routerLink="/organizer/events" routerLinkActive="active">Espace organisateur</a>
       }
