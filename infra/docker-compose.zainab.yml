@@ -1,7 +1,7 @@
 services:
   api-gateway:
     environment:
-      AI_ASSISTANT_URL: http://ai-assistant-service:8091
+      TELEGRAM_BOT_URL: http://telegram-bot-service:8091
   event-service:
     networks: [default, catalogue]
     environment:
@@ -17,10 +17,10 @@ services:
       SERVER_ADDRESS: 0.0.0.0
       EVENT_SERVICE_URL: http://event-service:8082
       MCP_SERVICE_TOKEN: ${MCP_SERVICE_TOKEN:?jeton MCP requis}
-  ai-assistant-service:
+  telegram-bot-service:
     build:
       context: ..
-      dockerfile: services/ai-assistant-service/Dockerfile
+      dockerfile: services/telegram-bot-service/Dockerfile
     networks: [default, catalogue]
     environment:
       SERVER_ADDRESS: 0.0.0.0

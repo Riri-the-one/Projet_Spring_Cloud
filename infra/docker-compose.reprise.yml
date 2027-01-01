@@ -232,6 +232,29 @@ services:
       postgres: { condition: service_healthy }
       kafka-topics: { condition: service_completed_successfully }
 
+  # Assistant du TP10. 8086 est pris par Payment : on utilise 8087.
+  ai-assistant-service:
+    <<: *java
+    entrypoint: ["java", "-jar", "/app.jar"]
+    ports: ["127.0.0.1:8087:8087"]
+    volumes:
+      - ../services/ai-assistant-service/target/ai-assistant-service-0.0.1-SNAPSHOT.jar:/app.jar:ro
+    environment:
+      <<: *java-env
+      SERVER_PORT: "8087"
+      # ASSISTANT_PROVIDER et non AI_PROVIDER : ce nom sert déjà au bot Telegram (mock ou openai).
+      AI_PROVIDER: ${ASSISTANT_PROVIDER:-ollama}
+      OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-llama3.1}
+      ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-haiku-4-5}
+      # Aucune valeur par défaut : la clé vient de votre terminal, jamais d'un fichier versionné.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    depends_on:
+      config-server: { condition: service_healthy }
+      discovery-server: { condition: service_healthy }
+      keycloak: { condition: service_healthy }
+
   api-gateway:
     <<: *java
     entrypoint: ["java", "-jar", "/app.jar"]

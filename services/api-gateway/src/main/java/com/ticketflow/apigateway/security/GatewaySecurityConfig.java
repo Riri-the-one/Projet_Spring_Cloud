@@ -108,6 +108,7 @@ public class GatewaySecurityConfig {
                             .hasAnyRole("CUSTOMER", "ADMIN");
                     exchanges.pathMatchers(HttpMethod.POST, "/api/payments", "/api/payments/")
                             .hasRole("CUSTOMER");
+                    exchanges.pathMatchers("/api/assistant/**").hasAnyRole("CUSTOMER", "ORGANIZER", "ADMIN");
                     exchanges.anyExchange().denyAll();
                 })
                 .oauth2ResourceServer(oauth -> oauth.jwt(jwt -> jwt.jwtAuthenticationConverter(token -> {

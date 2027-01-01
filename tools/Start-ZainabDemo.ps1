@@ -31,7 +31,7 @@ try {
         if (!$secureKey.Length) { throw 'Cle Groq obligatoire' }
     }
     if (!$NoBuild) {
-        .\mvnw.cmd -B -ntp -pl services/event-service,services/api-gateway,services/mcp-tool-server,services/ai-assistant-service -am package
+        .\mvnw.cmd -B -ntp -pl services/event-service,services/api-gateway,services/mcp-tool-server,services/telegram-bot-service -am package
         if ($LASTEXITCODE) { throw 'Echec Maven' }
     }
     $ports = @()
@@ -49,7 +49,7 @@ try {
     $token = [guid]::NewGuid().ToString('N')
     $seed = ([uri](Resolve-Path tools/zainab-data.sql).Path).AbsoluteUri
     $java = Get-ZainabJava
-    $names = 'event-service','mcp-tool-server','ai-assistant-service','api-gateway'
+    $names = 'event-service','mcp-tool-server','telegram-bot-service','api-gateway'
     foreach ($i in 0..3) {
         $name = $names[$i]
         $info = [Diagnostics.ProcessStartInfo]::new()
@@ -80,7 +80,7 @@ try {
                 $vars['LLM_API_KEY']=if ($secureKey) { [Net.NetworkCredential]::new('', $secureKey).Password } else { $originalKey }
             }
         }
-        if ($i -eq 3) { $info.Arguments += " --spring.config.location=classpath:gateway-routes.yml --spring.security.oauth2.resourceserver.jwt.issuer-uri=http://127.0.0.1:8180 --spring.security.oauth2.resourceserver.jwt.jwk-set-uri=http://127.0.0.1:8180/certs --ticketflow.security.audience=ticketflow-api --ticketflow.security.cors-origins=http://localhost:4200"; $vars['AI_ASSISTANT_URL']=$urls[2] }
+        if ($i -eq 3) { $info.Arguments += " --spring.config.location=classpath:gateway-routes.yml --spring.security.oauth2.resourceserver.jwt.issuer-uri=http://127.0.0.1:8180 --spring.security.oauth2.resourceserver.jwt.jwk-set-uri=http://127.0.0.1:8180/certs --ticketflow.security.audience=ticketflow-api --ticketflow.security.cors-origins=http://localhost:4200"; $vars['TELEGRAM_BOT_URL']=$urls[2] }
         try { $ZainabDemo.processes += [Diagnostics.Process]::Start($info) }
         finally { $vars.Remove('LLM_API_KEY'); $vars.Remove('TELEGRAM_BOT_TOKEN'); $vars.Remove('TELEGRAM_WEBHOOK_SECRET'); $vars.Remove('MCP_SERVICE_TOKEN') }
     }

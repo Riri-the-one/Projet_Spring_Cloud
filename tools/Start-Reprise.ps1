@@ -7,7 +7,7 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $state = Join-Path $root 'infra/reprise/.local'
 $compose = @('compose','--env-file',"$root/infra/reprise/compose.env",'-f',"$root/infra/docker-compose.reprise.yml")
-$java = 'config-server','discovery-server','api-gateway','customer-service','event-service','booking-service','payment-service','ticket-service','notification-service'
+$java = 'config-server','discovery-server','api-gateway','customer-service','event-service','booking-service','payment-service','ticket-service','notification-service','ai-assistant-service'
 $secrets = 'admin','customer','event','booking','payment','ticket','notification','booking-client'
 $clock = [Diagnostics.Stopwatch]::StartNew()
 $previousMode = $env:TICKETFLOW_CONFIG_MODE
@@ -20,7 +20,7 @@ try {
     # Un port déjà pris par une AUTRE application : on s'arrête, on n'arrête rien à sa place.
     $running = @(docker ps --filter label=com.docker.compose.project=ticketflow-reprise --format '{{.Names}}')
     if (!$running.Count) {
-        $busy = @(Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | Where-Object { $_.LocalPort -in (4200,8080,8081,8082,8083,8084,8085,8086,8180,8761,8888,39092) } | Select-Object -ExpandProperty LocalPort -Unique)
+        $busy = @(Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | Where-Object { $_.LocalPort -in (4200,8080,8081,8082,8083,8084,8085,8086,8087,8180,8761,8888,39092) } | Select-Object -ExpandProperty LocalPort -Unique)
         if ($busy.Count) { throw "Ports déjà utilisés : $($busy -join ', '). Fermer l'application concernée (docker ps, ng serve, IntelliJ) puis relancer." }
     }
 
@@ -57,7 +57,7 @@ try {
     & docker @compose up -d --quiet-pull $(if ($Rebuild -or $modeChanged) { '--force-recreate' })
     if ($LASTEXITCODE) { throw 'Démarrage en échec : docker compose -f infra/docker-compose.reprise.yml ps' }
 
-    $expected = 'API-GATEWAY','CUSTOMER-SERVICE','EVENT-SERVICE','BOOKING-SERVICE','PAYMENT-SERVICE','TICKET-SERVICE','NOTIFICATION-SERVICE'
+    $expected = 'API-GATEWAY','CUSTOMER-SERVICE','EVENT-SERVICE','BOOKING-SERVICE','PAYMENT-SERVICE','TICKET-SERVICE','NOTIFICATION-SERVICE','AI-ASSISTANT-SERVICE'
     $until = (Get-Date).AddMinutes(4)
     do {
         Start-Sleep -Seconds 2
@@ -66,7 +66,7 @@ try {
             $apps = @((Invoke-RestMethod http://localhost:8761/eureka/apps -Headers @{Accept='application/json'} -TimeoutSec 4).applications.application | ForEach-Object name)
             $viaGateway = (Invoke-WebRequest -UseBasicParsing http://localhost:8080/api/events -TimeoutSec 5).StatusCode
         } catch { $apps = @(); $viaGateway = 0 }
-        $ready = $healthy -ge 12 -and !@($expected | Where-Object { $apps -notcontains $_ }).Count -and $viaGateway -eq 200
+        $ready = $healthy -ge 13 -and !@($expected | Where-Object { $apps -notcontains $_ }).Count -and $viaGateway -eq 200
     } until ($ready -or (Get-Date) -gt $until)
     if (!$ready) { throw 'Services incomplets après 4 minutes : docker compose -f infra/docker-compose.reprise.yml ps, puis docker logs ticketflow-reprise-<service>-1' }
 

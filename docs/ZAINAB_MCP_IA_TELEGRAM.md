@@ -68,17 +68,17 @@ Tests sans compte externe (vérifier $LASTEXITCODE après chaque commande native
 
 ~~~powershell
 .\mvnw.cmd -B -ntp -pl services/mcp-tool-server -am clean verify
-.\mvnw.cmd -B -ntp -pl services/ai-assistant-service -am clean verify
+.\mvnw.cmd -B -ntp -pl services/telegram-bot-service -am clean verify
 .\mvnw.cmd -B -ntp -pl services/api-gateway,services/event-service -am verify
 .\mvnw.cmd -B -ntp verify
 git diff --check
 ~~~
 
-[CatalogTest](../services/mcp-tool-server/src/test/java/com/ticketflow/bot/CatalogTest.java) : client et serveur réels, Event HTTP contrôlé (erreurs, brouillon, délai, encodage). [BotTest](../services/ai-assistant-service/src/test/java/com/ticketflow/bot/BotTest.java) : modèle et Telegram HTTP locaux, règles, concurrence, reprise. [GatewaySecurityTest](../services/api-gateway/src/test/java/com/ticketflow/apigateway/GatewaySecurityTest.java) : backend HTTP de test, POST exact, refus GET, barre finale et MCP. La preuve avec Event réel est le [test PowerShell](../tools/Test-ZainabDemo.ps1).
+[CatalogTest](../services/mcp-tool-server/src/test/java/com/ticketflow/bot/CatalogTest.java) : client et serveur réels, Event HTTP contrôlé (erreurs, brouillon, délai, encodage). [BotTest](../services/telegram-bot-service/src/test/java/com/ticketflow/bot/BotTest.java) : modèle et Telegram HTTP locaux, règles, concurrence, reprise. [GatewaySecurityTest](../services/api-gateway/src/test/java/com/ticketflow/apigateway/GatewaySecurityTest.java) : backend HTTP de test, POST exact, refus GET, barre finale et MCP. La preuve avec Event réel est le [test PowerShell](../tools/Test-ZainabDemo.ps1).
 
 ### Configuration hors démo
 
-[Exemple sans secrets](../infra/zainab.env.example). SERVER_PORT et SERVER_ADDRESS par processus ; 127.0.0.1 par défaut. EVENT_SERVICE_URL, MCP_SERVER_URL et AI_ASSISTANT_URL sont des origines sans barre finale. Les deux nouveaux services sont autonomes. Le démarrage utilise le mock par défaut, même si des variables cloud existent. Seul -Groq active le modèle distant. Telegram reste simulé sauf si -Telegram est explicitement demandé.
+[Exemple sans secrets](../infra/zainab.env.example). SERVER_PORT et SERVER_ADDRESS par processus ; 127.0.0.1 par défaut. EVENT_SERVICE_URL, MCP_SERVER_URL et TELEGRAM_BOT_URL sont des origines sans barre finale. Les deux nouveaux services sont autonomes. Le démarrage utilise le mock par défaut, même si des variables cloud existent. Seul -Groq active le modèle distant. Telegram reste simulé sauf si -Telegram est explicitement demandé.
 
 ~~~powershell
 $env:MCP_SERVICE_TOKEN=[guid]::NewGuid().ToString('N')
@@ -86,11 +86,11 @@ $env:TELEGRAM_WEBHOOK_SECRET=[guid]::NewGuid().ToString('N')
 $compose=@('-f','infra/docker-compose.yml','-f','infra/docker-compose.zainab.yml')
 docker compose @compose config --quiet
 if ($LASTEXITCODE) { throw 'Configuration Compose' }
-docker compose @compose build mcp-tool-server ai-assistant-service
+docker compose @compose build mcp-tool-server telegram-bot-service
 if ($LASTEXITCODE) { throw 'Construction Docker' }
 ~~~
 
-L’extension s’utilise avec le socle du groupe déjà configuré, pas comme démo isolée. Vérifier d’abord la disponibilité de son Event sur 8082. Dans un environnement dédié où la recréation de Gateway et Event est prévue, utiliser `docker compose @compose up -d event-service mcp-tool-server ai-assistant-service api-gateway`. Le réseau interne catalogue relie Event, MCP et assistant. Aucun port ajouté sur l’hôte. L’assistant rejoint aussi le réseau par défaut pour la Gateway et les sorties HTTPS. Les images Java 21 tournent sous UID 10001 avec curl pour la santé. Ne pas régénérer les secrets entre deux services.
+L’extension s’utilise avec le socle du groupe déjà configuré, pas comme démo isolée. Vérifier d’abord la disponibilité de son Event sur 8082. Dans un environnement dédié où la recréation de Gateway et Event est prévue, utiliser `docker compose @compose up -d event-service mcp-tool-server telegram-bot-service api-gateway`. Le réseau interne catalogue relie Event, MCP et assistant. Aucun port ajouté sur l’hôte. L’assistant rejoint aussi le réseau par défaut pour la Gateway et les sorties HTTPS. Les images Java 21 tournent sous UID 10001 avec curl pour la santé. Ne pas régénérer les secrets entre deux services.
 
 #### Avec l'application complète
 
@@ -99,10 +99,10 @@ Après `tools/Start-Reprise.ps1`, dans la même console, avec deux secrets locau
 ~~~powershell
 $env:MCP_SERVICE_TOKEN = [guid]::NewGuid().ToString('N')
 $env:TELEGRAM_WEBHOOK_SECRET = [guid]::NewGuid().ToString('N')
-docker compose --env-file infra/reprise/compose.env -f infra/docker-compose.reprise.yml -f infra/docker-compose.zainab.yml up -d --build event-service mcp-tool-server ai-assistant-service api-gateway
+docker compose --env-file infra/reprise/compose.env -f infra/docker-compose.reprise.yml -f infra/docker-compose.zainab.yml up -d --build event-service mcp-tool-server telegram-bot-service api-gateway
 ~~~
 
-L'assistant lit alors le vrai catalogue PostgreSQL. Attendre environ une minute : Event et la Gateway sont recréés. De même, après un redémarrage d'Event seul, la Gateway répond 503 pendant environ 50 secondes, le temps qu'Eureka mette l'annuaire à jour. Pour arrêter l'assistant, dans la même console, avant `Stop-Reprise.ps1` : `docker compose --env-file infra/reprise/compose.env -f infra/docker-compose.reprise.yml -f infra/docker-compose.zainab.yml stop mcp-tool-server ai-assistant-service`.
+L'assistant lit alors le vrai catalogue PostgreSQL. Attendre environ une minute : Event et la Gateway sont recréés. De même, après un redémarrage d'Event seul, la Gateway répond 503 pendant environ 50 secondes, le temps qu'Eureka mette l'annuaire à jour. Pour arrêter l'assistant, dans la même console, avant `Stop-Reprise.ps1` : `docker compose --env-file infra/reprise/compose.env -f infra/docker-compose.reprise.yml -f infra/docker-compose.zainab.yml stop mcp-tool-server telegram-bot-service`.
 
 ### Chat PowerShell : mock ou Groq
 
@@ -136,7 +136,7 @@ Aucune relance cloud automatique : après une erreur, les règles locales réint
 {"kind":"keyword","value":"Concert Atlas","focus":"place","language":"fr"}
 ~~~
 
-kind : keyword, venue, id, list, refuse ou clarify. value : texte borné, identifiant décimal positif ou chaîne vide pour les trois derniers cas. focus : overview, place, date ou price. language : fr ou en. Validation locale avant MCP ; une intention refusée ou ambiguë n’appelle aucun outil. Dates naturelles en UTC, commandes historiques en ISO. Les résultats restent locaux. Le [test de contrat](../services/ai-assistant-service/src/test/java/com/ticketflow/bot/GroqTest.java) utilise un serveur HTTP sur 127.0.0.1, pas le compte Groq.
+kind : keyword, venue, id, list, refuse ou clarify. value : texte borné, identifiant décimal positif ou chaîne vide pour les trois derniers cas. focus : overview, place, date ou price. language : fr ou en. Validation locale avant MCP ; une intention refusée ou ambiguë n’appelle aucun outil. Dates naturelles en UTC, commandes historiques en ISO. Les résultats restent locaux. Le [test de contrat](../services/telegram-bot-service/src/test/java/com/ticketflow/bot/GroqTest.java) utilise un serveur HTTP sur 127.0.0.1, pas le compte Groq.
 
 ### Telegram réel depuis un téléphone
 
@@ -208,7 +208,7 @@ $env:TELEGRAM_MODE='live'
 $env:TELEGRAM_BOT_TOKEN=Read-ZainabSecret 'Jeton BotFather'
 $env:TELEGRAM_WEBHOOK_URL='https://votre-domaine.example/webhooks/telegram'
 # Recréer l’assistant avec ces variables avant inscription :
-docker compose @compose up -d --no-deps ai-assistant-service
+docker compose @compose up -d --no-deps telegram-bot-service
 if ($LASTEXITCODE) { throw 'Assistant' }
 .\tools\Telegram-Zainab.ps1 setWebhook
 .\tools\Telegram-Zainab.ps1 getWebhookInfo
