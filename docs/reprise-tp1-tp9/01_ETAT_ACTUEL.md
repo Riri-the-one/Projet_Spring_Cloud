@@ -32,7 +32,7 @@ La base du groupe contenait déjà les services, l'Outbox, Keycloak, PostgreSQL,
 3. **Payment** n'était ni dans Eureka ni relié à Config Server, et ses erreurs 404 ou 409 devenaient 403. Le correctif existait seulement dans la démonstration locale non publiée ; il est repris ici.
 4. **Un paiement refusé produisait deux notifications.** Le correctif existait seulement dans la branche locale `integration/arij-salma-kafka-e2e`. Ce correctif avait lui-même un défaut : une annulation demandée par le client bloquait ensuite toutes les notifications. Les deux cas sont corrigés et testés.
 
-5. **La gateway perdait ses routes avec le dépôt de configuration du TP3.** `api-gateway.yml` n'y déclare que `customer-service` et remplaçait toute notre liste : `/api/events` répondait 404. Les routes versionnées sont maintenant prioritaires (`RemoteConfigurationTest`).
+5. **La gateway perdait ses routes avec le dépôt de configuration du TP3.** `api-gateway.yml` n'y déclare que `customer-service` et remplaçait toute notre liste : `/api/events` répondait 404. Corrigé d'abord en donnant la priorité aux routes versionnées ; depuis le 01/01/2027, les routes Git priment et les autres restent en secours (`RemoteConfigurationTest`).
 6. **Des envois de notification étaient parfois sautés.** L'heure, plus précise que la base, était arrondie vers le haut et l'envoi paraissait trop tôt. Test reproduit en échec environ une fois sur deux, puis 0 échec sur 3000 répétitions.
 
 **Travail demandé par les TP**

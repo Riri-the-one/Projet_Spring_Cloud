@@ -102,6 +102,8 @@ public class GatewaySecurityConfig {
                     exchanges.pathMatchers(HttpMethod.GET, "/api/tickets/me", "/api/tickets/*", "/api/tickets/bookings/*")
                             .hasAnyRole("CUSTOMER", "ADMIN");
                     exchanges.pathMatchers(HttpMethod.POST, "/api/tickets/*/validity").hasAnyRole("CUSTOMER", "ADMIN");
+                    exchanges.pathMatchers(HttpMethod.GET, "/api/notifications/preferences").hasAnyRole("CUSTOMER", "ADMIN");
+                    exchanges.pathMatchers(HttpMethod.PUT, "/api/notifications/preferences").hasAnyRole("CUSTOMER", "ADMIN");
                     exchanges.pathMatchers(HttpMethod.GET, "/api/notifications/me", "/api/notifications/stream",
                                     "/api/notifications/{id:[0-9a-fA-F-]+}")
                             .hasAnyRole("CUSTOMER", "ADMIN");

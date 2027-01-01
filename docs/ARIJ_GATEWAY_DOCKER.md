@@ -59,7 +59,8 @@ La santé propre de la Gateway est disponible sur `/actuator/health`.
 Config Server active explicitement `native`, sans Git ni secret. Le répertoire `infra/config-demo/` est monté en lecture seule.
 Il fournit les paramètres communs et ceux de Customer, Event et Booking. Les trois bases restent **H2 en mémoire**,
 indépendantes et recréées au démarrage : ne pas y mettre des données à conserver. Aucune migration PostgreSQL n'a été faite.
-Gateway conserve ses routes dans `gateway-routes.yml`, également importé par les tests, pour éviter leur duplication.
+Gateway conserve ses routes dans `gateway-routes.yml`, également importé par les tests. En mode Git, les routes du dépôt priment ;
+celles qu'il ne déclare pas restent servies ([règle détaillée](../services/api-gateway/README.md)).
 
 ### TP3 / Git
 

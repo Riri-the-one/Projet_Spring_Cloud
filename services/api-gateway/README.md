@@ -11,7 +11,22 @@ Gateway WebFlux/Netty, Java 21, Spring Cloud 2025.1. Les contrôleurs métier ne
 | `/api/bookings/**` | `lb://booking-service` |
 
 Les chemins restent identiques côté service : aucun `StripPrefix` ou `RewritePath` sur ces routes.
-`gateway-routes.yml` contient la configuration commune réellement utilisée par l'application et ses tests.
+`gateway-routes.yml` contient les routes versionnées avec le code, utilisées par l'application et ses tests.
+
+### Priorité des routes Git (TP3)
+
+Les routes de `api-gateway.yml`, lues dans le dépôt Git par Config Server, **priment** sur celles de `gateway-routes.yml`.
+Spring remplace une liste en entier : un dépôt qui ne déclare que `customer-service` ferait disparaître les autres routes.
+`VersionedRoutes` garde donc en secours chaque route locale dont l'`id` est absent de Git. Conséquences :
+
+- pour remplacer une route, la déclarer dans Git avec **le même `id`** ;
+- retirer une route de Git ramène la version locale, elle ne disparaît pas ;
+- une modification dans Git est prise en compte au redémarrage de la Gateway ;
+- les droits restent dans `GatewaySecurityConfig` : une route Git ne peut pas ouvrir un chemin interdit.
+
+Le journal de démarrage montre les deux listes : `Routes actives : [...] ; routes de secours (gateway-routes.yml) : [...]`.
+Test : `RemoteConfigurationTest`.
+
 `PreserveHostHeader` préserve l'origine HTTP pour les réponses `Location` des contrôleurs ;
 `AddResponseHeader` ajoute `X-Served-By: api-gateway` aux réponses des routes.
 La Gateway consulte le registre Eureka pour choisir une instance ; les requêtes métier vont ensuite directement à cette instance.
