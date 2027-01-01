@@ -20,7 +20,7 @@ Invoke-RestMethod "$($ZainabDemo.urls[0])/api/events?page=0&size=5"
 
 ### 0:40–1:40 — Lire les réponses capturées
 
-- Comparer le JSON Event à la ligne de `/search concert` puis `/event 12` : **#12 · Concert Atlas · Rabat · 2030-05-20T19:00:00Z · Prix : 125.0**. Le Z indique UTC. La devise et le stock ne sont pas déduits.
+- Comparer le JSON Event au premier résultat de `/search concert` puis à `/event 12` : **#12 · Concert Atlas · Rabat · 2030-05-20T19:00:00Z (UTC) · Prix : 125.0**. La devise et le stock ne sont pas déduits. La démo H2 contient 15 événements publics et un brouillon.
 - `Find Atlas` affiche **Price**. Chaque requête est postée deux fois avec le même update_id. Le script lit la file de sortie, puis vérifie qu’aucune seconde réponse n’arrive. Un 200 seul ne prouverait pas la livraison.
 - `/event 13` donne **Événement introuvable.** Le brouillon synthétique existe dans [le jeu de données](../tools/zainab-data.sql) mais reste invisible.
 

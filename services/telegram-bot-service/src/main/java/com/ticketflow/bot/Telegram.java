@@ -13,12 +13,17 @@ import tools.jackson.databind.JsonNode;
 
 @RestController
 class Telegram {
-    interface Output { void send(long chat, String text) throws Exception; }
+    interface Output {
+        long send(long chat,String text,Keyboards.Keyboard keyboard) throws Exception;
+        default void send(long chat,String text) throws Exception { send(chat,text,null); }
+        default void acknowledge(String query,String error) throws Exception {}
+    }
+    final Keyboards keyboards = new Keyboards();
     private final Assistant assistant;
     final String secret;
     final Output output;
-    record Captured(long update, String text, String source) {}
-    final Queue<Captured> replies = new ArrayBlockingQueue<>(64);
+    record Captured(long update, String text, String source,Keyboards.Keyboard keyboard) {}
+    final BlockingQueue<Captured> replies = new ArrayBlockingQueue<>(64);
     final ThreadPoolExecutor workers = new ThreadPoolExecutor(2,2,0,TimeUnit.SECONDS,new ArrayBlockingQueue<>(32));
     private final Map<Long,Long> seen = new LinkedHashMap<>();
     private long second;
@@ -28,25 +33,44 @@ class Telegram {
         this.assistant = assistant;
         secret = Bot.required(env,"TELEGRAM_WEBHOOK_SECRET");
         output = switch (env.getProperty("TELEGRAM_MODE","mock")) {
-            case "mock" -> env.matchesProfiles("zainab-demo") ? null : (chat,text) -> {};
+            case "mock" -> env.matchesProfiles("zainab-demo") ? null : (chat,text,keyboard) -> 0;
             case "live" -> live(URI.create("https://api.telegram.org/bot"+Bot.required(env,"TELEGRAM_BOT_TOKEN")+"/sendMessage"));
             default -> throw new IllegalArgumentException("TELEGRAM_MODE");
         };
     }
 
     static Output live(URI endpoint) {
-        return (chat,text) -> {
-            for (int attempt=0; attempt<2; attempt++) {
-                var response = Bot.post(endpoint,Map.of("chat_id",chat,"text",text),null);
-                int status = response.statusCode();
-                if (status==200 && Bot.JSON.readTree(response.body()).path("ok").asBoolean()) return;
-                if (attempt==1 || status!=429 && status<500) break;
-                int delay = status==429 ? Bot.JSON.readTree(response.body()).at("/parameters/retry_after").asInt(2) : 1;
-                if (delay>15) break;
-                Thread.sleep(1000L*Math.max(1,delay));
+        return new Output() {
+            public void acknowledge(String query,String error) throws Exception {
+                var body = new HashMap<String,Object>();
+                body.put("callback_query_id", query);
+                if (error!=null) body.put("text", error);
+                var response=Bot.post(endpoint.resolve("answerCallbackQuery"),body,null);
+                if (response.statusCode()!=200 || !Bot.JSON.readTree(response.body()).path("ok").asBoolean())
+                    throw new IllegalStateException("Telegram unavailable");
             }
-            throw new IllegalStateException("Telegram unavailable");
+
+            public long send(long chat,String text,Keyboards.Keyboard keyboard) throws Exception {
+                var body = new HashMap<String,Object>(Map.of("chat_id",chat,"text",text));
+                if (keyboard!=null && !keyboard.rows().isEmpty())
+                    body.put("reply_markup",Map.of("inline_keyboard",keyboard.rows()));
+                return deliver(endpoint,body);
+            }
         };
+    }
+
+    private static long deliver(URI endpoint,Map<String,Object> body) throws Exception {
+        for (int attempt=0; attempt<2; attempt++) {
+            var response = Bot.post(endpoint,body,null);
+            int status = response.statusCode();
+            if (status==200 && Bot.JSON.readTree(response.body()).path("ok").asBoolean())
+                return Bot.JSON.readTree(response.body()).at("/result/message_id").asLong(0);
+            if (attempt==1 || status!=429 && status<500) break;
+            int delay = status==429 ? Bot.JSON.readTree(response.body()).at("/parameters/retry_after").asInt(2) : 1;
+            if (delay>15) break;
+            Thread.sleep(1000L*Math.max(1,delay));
+        }
+        throw new IllegalStateException("Telegram unavailable");
     }
 
     @PreDestroy void stop() { workers.shutdownNow(); }
@@ -59,17 +83,30 @@ class Telegram {
         JsonNode update;
         try { update = Bot.JSON.readTree(bytes); }
         catch (RuntimeException ex) { return status(400); }
-        var message = update.path("message");
+        boolean callback=update.has("callback_query");
+        if (callback && update.has("message")) return status(400);
+        var query=update.path("callback_query");
+        var message = callback?query.path("message"):update.path("message");
         var id = update.path("update_id");
         var chat = message.at("/chat/id");
         var date = message.path("date");
         if (!id.isIntegralNumber() || !id.canConvertToLong() || id.asLong()<0) return status(400);
-        if (!update.has("message")) return status(200);
-        if (!chat.isIntegralNumber() || !chat.canConvertToLong() || !date.isIntegralNumber() || !date.canConvertToLong()) return status(400);
+        if (!callback && !update.has("message")) return status(200);
+        var from=(callback?query:message).path("from");
+        var sender=from.path("id");
+        if (!telegramId(chat) || !date.isIntegralNumber() || !date.canConvertToLong()) return status(400);
+        if ((callback || !sender.isMissingNode()) && (!telegramId(sender) || sender.asLong()<1)) return status(400);
+        String callbackId=query.path("id").asString("");
+        var messageId=message.path("message_id");
+        if (callback && (!query.path("id").isString() || !callbackId.matches("[a-zA-Z0-9_-]{1,128}")
+                || !messageId.isIntegralNumber() || !messageId.canConvertToLong() || messageId.asLong()<1)) return status(400);
         long now = Instant.now().getEpochSecond();
-        if (date.asLong()<now-300 || date.asLong()>now+30) return status(200);
+        boolean stale=date.asLong()<now-300 || date.asLong()>now+30;
+        if (stale && !callback) return status(200);
         String text = message.path("text").isString() ? message.get("text").asString() : "";
         long destination = chat.asLong();
+        long user=sender.asLong(0);
+        boolean en=from.path("language_code").asString("").startsWith("en");
         String trace = UUID.randomUUID().toString();
         synchronized (seen) {
             seen.values().removeIf(expiry -> expiry<=now);
@@ -79,10 +116,23 @@ class Telegram {
             try {
                 workers.execute(() -> {
                     try {
-                        var reply = assistant.reply(text);
+                        Assistant.Reply reply;
+                        if (callback) {
+                            var action=stale?null:keyboards.take(query.path("data").asString(""),destination,user,
+                                    messageId.asLong(),Instant.now().getEpochSecond());
+                            String error=en?"Invalid or expired button. Try /start.":"Bouton invalide ou expiré. Relancez /start.";
+                            if (output!=null) output.acknowledge(callbackId,action==null?error:null);
+                            if (action==null) {
+                                if (output==null) replies.offer(new Captured(id.asLong(),error,"mock",null));
+                                return;
+                            }
+                            reply=assistant.click(action);
+                        } else reply=assistant.reply(text,en);
                         String body = reply.text().substring(0,Math.min(reply.text().length(),4000));
-                        if (output==null) replies.offer(new Captured(id.asLong(),body,reply.source()));
-                        else output.send(destination,body);
+                        var keyboard=keyboards.create(user>0?reply.actions():List.of());
+                        long sent=output==null?id.asLong():output.send(destination,body,keyboard);
+                        keyboards.register(keyboard,destination,user,sent,Instant.now().getEpochSecond(),reply.actions());
+                        if (output==null) replies.offer(new Captured(id.asLong(),body,reply.source(),keyboard));
                     } catch (Exception ex) {
                         System.getLogger("telegram").log(System.Logger.Level.WARNING,"Delivery failed "+trace);
                     }
@@ -91,6 +141,11 @@ class Telegram {
             } catch (RejectedExecutionException full) { return status(503); }
         }
         return ResponseEntity.ok().header("X-Correlation-Id",trace).build();
+    }
+
+    private static boolean telegramId(JsonNode value) {
+        return value.isIntegralNumber() && value.canConvertToLong() && value.asLong()!=0
+                && value.asLong()>-(1L<<52) && value.asLong()<(1L<<52);
     }
 
     private ResponseEntity<Void> status(int code) { return ResponseEntity.status(code).build(); }

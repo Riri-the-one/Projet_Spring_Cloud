@@ -19,7 +19,10 @@ class Assistant {
 
     Assistant(Model model, Reader reader) { this.model=model; this.reader=reader; }
 
-    record Reply(String text,String source) {}
+    record Action(String label,Intent intent,int page,Intent back) {}
+    record Reply(String text,String source,List<Action> actions) {
+        Reply(String text,String source) { this(text,source,List.of()); }
+    }
     record Intent(String kind,String value,String focus,String language) {
         static Intent validate(Map<String,Object> fields,boolean en) {
             if (fields.size()==1) {
@@ -78,8 +81,8 @@ class Assistant {
     String answer(String input) { return reply(input).text(); }
 
     private static String help(boolean en) {
-        return en ? "Search by title or exact venue only. /search concert · /event 12"
-                : "Titre ou lieu exact uniquement. /search concert · /event 12";
+        return en ? "Welcome to TicketFlow! Try “What events are in Rabat?”\n/search concert · /event 12"
+                : "Bienvenue sur TicketFlow ! Essayez « Quels événements ont lieu à Rabat ? »\n/search concert · /event 12";
     }
 
     private static String refuse(boolean en) {
@@ -87,14 +90,28 @@ class Assistant {
                 : "Catalogue public uniquement. Ni données privées ni transactions.";
     }
 
-    Reply reply(String input) {
+    Reply reply(String input) { return reply(input,false); }
+
+    private static Action list(boolean en) {
+        return new Action(en?"Browse events":"Voir les événements",
+                new Intent("list","","overview",en?"en":"fr"),0,null);
+    }
+
+    private static Reply menu(boolean en,String source) {
+        return new Reply(help(en),source,List.of(list(en),
+                new Action(en?"Find concerts":"Chercher des concerts",
+                        new Intent("keyword","concert","overview",en?"en":"fr"),0,null),
+                new Action(en?"Français":"English",new Intent("clarify","","overview",en?"fr":"en"),0,null)));
+    }
+
+    Reply reply(String input,boolean englishUser) {
         String text=input.strip();
-        boolean en=english(text);
+        boolean en=english(text) || text.startsWith("/") && englishUser;
         if (text.isBlank() || text.length()>400 || text.equals("/start") || text.equals("/help"))
-            return new Reply(help(en),"mock");
+            return menu(en,"mock");
         if (PRIVATE.matcher(text).find()) return new Reply(refuse(en),"mock");
         boolean command=text.startsWith("/");
-        if (command && !text.matches("/(search .+|event [1-9][0-9]*)")) return new Reply(help(en),"mock");
+        if (command && !text.matches("/(search .+|event [1-9][0-9]*)")) return menu(en,"mock");
 
         Intent intent;
         String source=command?"mock":model.source();
@@ -106,26 +123,52 @@ class Assistant {
             try { intent=Intent.validate(mock(text),en); }
             catch (RuntimeException invalid) { return new Reply(help(en),source); }
         }
-        en=intent.language().equals("en");
+        return read(intent,0,null,source,command,text.matches("(?iu).*(disponib|available|availability).*"));
+    }
+
+    Reply click(Action action) {
+        return read(action.intent(),action.page(),action.back(),"mock",false,false);
+    }
+
+    private Reply read(Intent intent,int page,Intent back,String source,boolean command,boolean availability) {
+        boolean en=intent.language().equals("en");
         if (intent.kind().equals("refuse")) return new Reply(refuse(en),source);
-        if (intent.kind().equals("clarify")) return new Reply(help(en),source);
+        if (intent.kind().equals("clarify")) return menu(en,source);
         boolean detail=intent.kind().equals("id");
         Map<String,Object> args=switch (intent.kind()) {
             case "list" -> Map.of();
             case "id" -> Map.of("id",Long.parseLong(intent.value()));
             default -> Map.of(intent.kind(),intent.value());
         };
+        if (!detail && page>0) {
+            args=new HashMap<>(args);
+            args.put("page",page);
+            args.put("size",5);
+        }
         try {
             var rows=JsonMapper.shared().readTree(reader.call(detail?DETAIL_TOOL:SEARCH_TOOL,args));
-            if (!rows.isArray()) throw new IllegalStateException();
+            if (!rows.isArray() || rows.size()>(detail?1:5)) throw new IllegalStateException();
+            var actions=new ArrayList<Action>();
+            if (back!=null) actions.add(new Action(en?"Back":"Retour",back,page,null));
+            if (!detail && page>0) actions.add(new Action(en?"Previous":"Précédent",intent,page-1,null));
             if (rows.isEmpty()) return new Reply(detail
                     ? (en ? "Event not found." : "Événement introuvable.")
-                    : (en ? "No results by title or exact venue." : "Aucun résultat par titre ou lieu exact."),source);
-            var lines=new StringJoiner("\n");
-            for (var row:rows) lines.add(render(row,intent.focus(),en,command));
-            if (text.matches("(?iu).*(disponib|available|availability).*"))
+                    : (en ? "No results by title or exact venue." : "Aucun résultat par titre ou lieu exact."),source,
+                    actions.isEmpty()?List.of(list(en)):actions);
+            var lines=new StringJoiner("\n\n");
+            for (var row:rows) {
+                var id=row.path("id");
+                if (!id.isIntegralNumber() || !id.canConvertToLong() || id.asLong()<1
+                        || detail && id.asLong()!=Long.parseLong(intent.value())) throw new IllegalStateException();
+                lines.add(render(row,intent.focus(),en,command));
+                if (!detail) actions.add(new Action((en?"Details #":"Détails #")+id,
+                        new Intent("id",id.toString(),"overview",intent.language()),page,intent));
+            }
+            if (!detail && rows.size()==5 && page<19) actions.add(new Action(en?"Next":"Suivant",intent,page+1,null));
+            if (actions.isEmpty()) actions.add(list(en));
+            if (availability)
                 lines.add(en?"The catalogue does not show remaining seats.":"Le catalogue ne précise pas les places restantes.");
-            return new Reply(lines.toString(),source);
+            return new Reply(lines.toString(),source,List.copyOf(actions));
         } catch (Exception ex) {
             return new Reply(en?"Catalogue unavailable.":"Catalogue indisponible.",source);
         }
@@ -136,12 +179,12 @@ class Assistant {
         String raw=row.get("startsAt").asString(), price=row.get("price").toString();
         var format=java.time.format.DateTimeFormatter.ofPattern(en?"d MMMM uuuu 'at' HH:mm":"d MMMM uuuu 'à' HH:mm",
                 en?Locale.ENGLISH:Locale.FRENCH).withZone(java.time.ZoneOffset.UTC);
-        String date=command?raw:format.format(java.time.Instant.parse(raw))+" UTC";
+        String date=command?raw+" (UTC)":format.format(java.time.Instant.parse(raw))+" UTC";
         String line=switch (focus) {
             case "price" -> (en?"The listed price for %s is %s.":"Le prix indiqué pour %s est de %s.").formatted(title,price);
             case "place" -> (en?"%s takes place at %s.":"%s se déroule à %s.").formatted(title,venue);
             case "date" -> (en?"%s takes place on %s.":"%s aura lieu le %s.").formatted(title,date);
-            default -> command ? "#%s · %s · %s · %s · Prix : %s".formatted(row.get("id"),title,venue,date,price)
+            default -> command ? (en?"#%s · %s · %s · %s · Price: %s":"#%s · %s · %s · %s · Prix : %s").formatted(row.get("id"),title,venue,date,price)
                     : (en?"%s takes place at %s on %s. Price: %s (#%s).":"%s se déroule à %s le %s. Prix : %s (#%s).")
                     .formatted(title,venue,date,price,row.get("id"));
         };

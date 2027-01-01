@@ -14,7 +14,7 @@ if ($Action -eq 'setWebhook') {
     if (![uri]::TryCreate($WebhookUrl,[UriKind]::Absolute,[ref]$url) -or $WebhookUrl -cne $url.AbsoluteUri) { throw 'URL webhook non canonique' }
     if (!$url.IsAbsoluteUri -or $url.Scheme -ne 'https' -or $url.UserInfo -or $url.Query -or $url.Fragment -or $url.AbsolutePath -cne '/webhooks/telegram') { throw 'URL HTTPS exacte requise' }
     if ($WebhookSecret -notmatch '^[a-zA-Z0-9_-]{1,256}$') { throw 'Secret webhook invalide' }
-    $data=@{url=$url.AbsoluteUri;secret_token=$WebhookSecret;allowed_updates=@('message');max_connections=4}
+    $data=@{url=$url.AbsoluteUri;secret_token=$WebhookSecret;allowed_updates=@('message','callback_query');max_connections=4}
 }
 $handler=[Net.Http.HttpClientHandler]::new()
 $handler.AllowAutoRedirect=$false

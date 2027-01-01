@@ -40,7 +40,7 @@ class WebhookFixture {
                     String body=new String(x.getRequestBody().readAllBytes(),StandardCharsets.UTF_8);
                     boolean valid=x.getRequestMethod().equals("POST") &&
                         x.getRequestHeaders().getFirst("Content-Type").startsWith("application/json") &&
-                        body.contains("\"url\":\""+URL+"\"") && body.contains("\"allowed_updates\":[\"message\"]") &&
+                        body.contains("\"url\":\""+URL+"\"") && body.contains("\"allowed_updates\":[\"message\",\"callback_query\"]") &&
                         body.contains("\"secret_token\":\"fixture_secret\"") && body.contains("\"max_connections\":4");
                     tries++;
                     if (!valid) status=422;

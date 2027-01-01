@@ -2,6 +2,8 @@
 
 Lot Zainab FERTALA · FR-015 (MCP), FR-018 (assistant), FR-019 (bot), FR-021 (sécurité et exploitation). Périmètre : lecture du catalogue, sans compte client. Voir la [démo de trois minutes](ZAINAB_DEMO.md).
 
+**TP10 :** l’assistant web sur 8087 est distinct de ce bot. Le webhook accepte maintenant aussi les `callback_query` pour la navigation inline. L’état éphémère du clavier n’est pas une mémoire de conversation. Voir [tests et limites des boutons](ZAINAB_TP10.md#telegram).
+
 ~~~mermaid
 flowchart LR
   T[Telegram] -->|HTTPS| C[Cloudflare Quick Tunnel]
@@ -38,7 +40,7 @@ Le POST doit porter X-Telegram-Bot-Api-Secret-Token. Exemple synthétique (rempl
 {"update_id":41,"message":{"date":1900000000,"chat":{"id":1},"text":"/event 12"}}
 ~~~
 
-- Secret vérifié avant lecture. 403 si incorrect, 413 au-delà de 32 Kio, 400 pour JSON ou champs indispensables invalides. Les mises à jour sans message et celles de plus de 300 s ou de plus de 30 s dans le futur sont acquittées sans action. Texte absent, trop long (>400) ou commande inconnue : aide.
+- Secret vérifié avant lecture. 403 si incorrect, 413 au-delà de 32 Kio, 400 pour JSON ou champs indispensables invalides. Les types non pris en charge et les messages de plus de 300 s ou de plus de 30 s dans le futur sont acquittés sans action. Un bouton périmé ne déclenche aucune lecture MCP. Texte absent, trop long (>400) ou commande inconnue : aide.
 - Admission synchronisée par update_id, rétention 600 s, 10 000 entrées, 15 admissions/s globales, deux travailleurs et 32 places en attente. Saturation : 429 ou 503 sans mémoriser le refus. 200 signifie accepté ou déjà vu, pas livré. X-Correlation-Id relie l’admission au diagnostic d’échec sans identifiant utilisateur.
 - sendMessage : texte brut limité à 4 000 caractères. Une reprise sur 5xx ou 429 si retry_after ≤15 s ; pas de reprise automatique après erreur réseau ambiguë. Un échec définitif est signalé sans contenu. Le registre et les travaux en attente sont perdus au redémarrage ; aucune garantie exactement une fois. Une seule instance pour la démo.
 - En mode Telegram mock uniquement, le profil zainab-demo ajoute GET /capture sur l’assistant uniquement, avec le même secret et lecture destructive (64 réponses maximum). Aucune route Gateway pour cette file ou MCP. Hors démo, le mode mock ne conserve rien. Ne jamais activer ce profil en production.

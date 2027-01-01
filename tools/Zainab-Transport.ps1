@@ -2,7 +2,9 @@
 
 # Le java.exe du PATH peut etre un lanceur Oracle qui demarre une seconde JVM : Kill n'arreterait que le lanceur.
 function Get-ZainabJava {
-    $line=cmd /c 'java -XshowSettings:properties -version 2>&1' | Where-Object { $_ -match '^\s*java\.home = ' } | Select-Object -First 1
+    $settings=cmd.exe /c 'java -XshowSettings:properties -version 2>&1'
+    if ($LASTEXITCODE) { throw 'Verification Java impossible.' }
+    $line=$settings | Where-Object { $_ -match '^\s*java\.home = ' } | Select-Object -First 1
     $java=if ($line) { Join-Path ($line -replace '^\s*java\.home = ','').Trim() 'bin\java.exe' }
     if (!$java -or !(Test-Path $java)) { throw 'JDK 21 introuvable dans le PATH.' }
     return $java

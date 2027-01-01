@@ -60,7 +60,8 @@ try {
         $info.Arguments="-XX:TieredStopAtLevel=1 -XX:ActiveProcessorCount=2 -Xmx192m -jar services/$name/target/$name-0.0.1-SNAPSHOT.jar --server.address=127.0.0.1 --server.port=$($ports[$i]) --spring.cloud.config.enabled=false --eureka.client.enabled=false --spring.profiles.active=zainab-demo --logging.file.name=services/$name/target/demo.log"
         $vars=$info.EnvironmentVariables
         if ($i -eq 0) {
-            $info.Arguments += " --spring.datasource.url=jdbc:h2:mem:zainab --spring.datasource.username=sa --spring.datasource.password= --spring.jpa.hibernate.ddl-auto=create-drop --spring.flyway.enabled=false --spring.jpa.defer-datasource-initialization=true --spring.sql.init.mode=always --spring.sql.init.data-locations=$seed"
+            # La projection de stock de Manar lit aussi cette table JDBC, hors du schema JPA.
+            $info.Arguments += " --spring.datasource.url=jdbc:h2:mem:zainab --spring.datasource.username=sa --spring.datasource.password= --spring.jpa.hibernate.ddl-auto=create-drop --spring.flyway.enabled=false --spring.jpa.defer-datasource-initialization=true --spring.sql.init.mode=always --spring.sql.init.schema-locations=classpath:db/migration/V2__create_event_seat_holds.sql --spring.sql.init.data-locations=$seed"
         }
         if ($i -in 1,2) { $vars['MCP_SERVICE_TOKEN']=$token }
         if ($i -eq 1) { $vars['EVENT_SERVICE_URL']=$urls[0] }

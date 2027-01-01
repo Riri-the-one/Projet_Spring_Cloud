@@ -34,7 +34,7 @@ try {
             if (!(Test-Path node_modules)) { npm.cmd ci --no-audit --no-fund; if ($LASTEXITCODE) { throw 'npm ci en échec.' } }
             npm.cmd run build
             if ($LASTEXITCODE) { throw 'Compilation Angular en échec.' }
-        } finally { $env:TICKETFLOW_CONFIG_MODE = $previousMode; Pop-Location }
+        } finally { Pop-Location }
     }
 
     # Mots de passe locaux, créés une seule fois : ils doivent rester avec les volumes.
