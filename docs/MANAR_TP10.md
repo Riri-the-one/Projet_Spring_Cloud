@@ -72,3 +72,14 @@ Démonstration après fusion des autres étapes :
 4. Contrôler le journal après création, publication et clôture.
 5. Se connecter, demander « Combien reste-t-il de places pour l'événement X ? », puis demander un événement par lieu et budget ; vérifier la réponse contre l'API.
 6. Tester les erreurs 401, 429 et 503 et effacer la conversation. Tester un titre contenant une instruction malveillante : le modèle doit traiter le titre comme une donnée, pas comme une instruction.
+
+## Résultats de validation du 1er janvier 2027
+
+| Contrôle | Résultat |
+| --- | --- |
+| Event Service (H2, migrations V1 à V5) | 37 tests réussis, 0 échec |
+| Assistant Service (modèle non appelé, outils via serveur HTTP de test) | 17 tests réussis, 0 échec |
+| Angular (suite complète) | 21 tests réussis, 0 échec |
+| `npm run build` | Production compilée, avertissements de dépendances existantes |
+
+Total : 75 tests réussis. Les tests Java ont été exécutés avec Java 21 et Mockito chargé comme agent JVM pour l'environnement de test. La pile Docker, PostgreSQL réel et le modèle IA connecté n'ont pas été testés dans cet environnement ; faire la démonstration intégrée après la fusion des autres étapes du TP10.
