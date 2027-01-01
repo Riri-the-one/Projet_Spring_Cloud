@@ -18,7 +18,7 @@ public class NotificationQueries {
     public NotificationQueries(NotificationRepo repo,QuarantineRepo quarantine,CustomerIdentityResolver identity,Clock clock){this.repo=repo;this.quarantine=quarantine;this.identity=identity;this.clock=clock;}
     View view(Notification n){return new View(n.getEventId(),n.getBookingId(),n.getKind(),n.getStatus(),n.getAttempts(),n.getManualRetries(),n.getCreatedAt(),n.getSentAt());}
     Pageable page(int page){if(page<0)throw new IllegalArgumentException("INVALID_PAGE");return PageRequest.of(page,20,Sort.by("createdAt").descending());}
-    public List<View> mine(int page){long id=identity.customerId(identity.caller());return repo.findByCustomerId(id,page(page)).map(this::view).getContent();}
+    public List<View> mine(int page){long id=identity.customerId(identity.caller());return repo.findByCustomerIdAndStatusNot(id,Notification.Status.SKIPPED,page(page)).map(this::view).getContent();}
     public View get(UUID id){var caller=identity.caller();var n=repo.findById(id).orElseThrow(Missing::new);if(!caller.admin()&&n.getCustomerId()!=identity.customerId(caller))throw new AccessDeniedException("Notification access forbidden");return view(n);}
     void admin(){if(!identity.caller().admin())throw new AccessDeniedException("Administrator required");}
     public List<View> all(int page){admin();return repo.findAll(page(page)).map(this::view).getContent();}

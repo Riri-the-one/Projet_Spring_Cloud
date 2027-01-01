@@ -72,6 +72,7 @@ public class NotificationSecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/notifications", "/api/notifications/quarantine").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/notifications/me", "/api/notifications/*").hasAnyRole("CUSTOMER", "ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/api/notifications/preferences").hasAnyRole("CUSTOMER", "ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/notifications/*/retry").hasRole("ADMIN")
                         .anyRequest().denyAll())
                 .oauth2ResourceServer(oauth -> oauth.jwt(jwt -> jwt.jwtAuthenticationConverter(converter)))

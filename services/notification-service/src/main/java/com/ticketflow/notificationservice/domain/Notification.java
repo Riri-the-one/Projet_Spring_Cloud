@@ -5,7 +5,7 @@ import java.util.UUID;
 @Entity
 @Table(name="notifications")
 public class Notification {
-    public enum Status { PENDING, RETRY, SENT, DEAD }
+    public enum Status { PENDING, RETRY, SENT, DEAD, SKIPPED }
     @Id private UUID eventId;
     @Column(nullable=false,updatable=false) private long bookingId;
     @Column(nullable=false,updatable=false) private long customerId;
@@ -24,6 +24,8 @@ public class Notification {
     public boolean same(NotificationCommand c){return bookingId==c.bookingId() && customerId==c.customerId() && kind==c.kind() && occurredAt.equals(c.occurredAt());}
     public void attempt(){attempts++;roundAttempts++;}
     public void sent(Instant now){status=Status.SENT;sentAt=now;}
+    /** Turned off by the customer: kept for deduplication, never delivered. */
+    public void skip(){status=Status.SKIPPED;}
     public void failed(Instant now,int maximum,long backoffMillis){status=roundAttempts>=maximum?Status.DEAD:Status.RETRY;nextAttemptAt=now.plusMillis(backoffMillis);}
     public void retry(Instant now){if(status!=Status.DEAD)throw new IllegalStateException("ONLY_DEAD_CAN_RETRY");status=Status.RETRY;roundAttempts=0;manualRetries++;nextAttemptAt=now;}
     public UUID getEventId(){return eventId;} public long getBookingId(){return bookingId;} public long getCustomerId(){return customerId;}

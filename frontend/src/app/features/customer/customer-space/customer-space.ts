@@ -7,6 +7,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/auth/auth.service';
 import { httpMessage } from '../../../shared/format';
 
+import { NotificationPreferences } from './notification-preferences';
 import { TicketPass, Ticket, TicketEvents } from './ticket-pass';
 
 interface Booking {
@@ -30,7 +31,7 @@ class PaymentSession {
 @Component({
   selector: 'app-customer-space',
   providers: [TicketEvents],
-  imports: [TicketPass, CommonModule, FormsModule, RouterLink],
+  imports: [NotificationPreferences, TicketPass, CommonModule, FormsModule, RouterLink],
   templateUrl: './customer-space.html',
   styleUrl: './customer-space.css',
 })
@@ -130,6 +131,8 @@ export class CustomerSpace implements OnInit {
       },
       error: e => {
         if (e.status === 404) {
+          // Un nouvel inscrit vient de saisir ces champs dans Keycloak : il les vérifie, sans les retaper.
+          Object.assign(this.customer, this.auth.identity());
           this.profile.set('missing');
           return;
         }

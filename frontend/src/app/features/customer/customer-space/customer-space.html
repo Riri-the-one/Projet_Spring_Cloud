@@ -38,6 +38,7 @@
         <p>E-mail · {{ customer.email }}</p>
         <a routerLink="/client/reservations">Voir mes réservations →</a>
       </article>
+      <app-notification-preferences />
     } @else if (page === 'new') {
       <article class="panel">
         @if (selected(); as event) {
