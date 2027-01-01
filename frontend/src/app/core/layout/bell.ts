@@ -106,7 +106,9 @@ export class Bell implements OnDestroy {
 
   toggle(): void {
     this.open.update((value) => !value);
-    if (this.open()) this.unread.set(0);
+    if (!this.open()) return;
+    this.unread.set(0);
+    this.refresh(); // Alertes en direct coupées : la liste doit quand même être à jour.
   }
 
   private start(): void {

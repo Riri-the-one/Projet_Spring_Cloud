@@ -7,6 +7,8 @@ spring:
             locator:
               enabled: false
           default-filters:
+            # Une route du dépôt Git peut ajouter le même en-tête : une seule valeur est renvoyée.
+            - DedupeResponseHeader=X-Served-By
             - RemoveRequestHeader=X-Roles
             - RemoveRequestHeader=X-User-Id
             - RemoveRequestHeader=X-Customer-Id
@@ -53,3 +55,8 @@ spring:
               predicates:
                 - Path=/api/notifications/me,/api/notifications/stream,/api/notifications/{id:[0-9a-fA-F-]+}
                 - Method=GET
+            - id: notification-preferences
+              uri: lb://notification-service
+              predicates:
+                - Path=/api/notifications/preferences
+                - Method=GET,PUT

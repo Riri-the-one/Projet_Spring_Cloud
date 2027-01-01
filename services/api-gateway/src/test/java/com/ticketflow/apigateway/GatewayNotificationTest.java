@@ -43,8 +43,9 @@ class GatewayNotificationTest extends GatewayJwtSupport {
         return HttpClient.newHttpClient().send(builder.build(),HttpResponse.BodyHandlers.ofString());
     }
     @ParameterizedTest
-    @CsvSource({"GET,/api/notifications/me", "GET,/api/notifications/stream", "GET,/api/notifications/5fd4c48f-dce8-4930-a998-a2ba2fdf63c0"})
-    void onlyPersonalReadsAreForwardedWithAValidatedJwt(String method,String path) throws Exception {
+    @CsvSource({"GET,/api/notifications/me", "GET,/api/notifications/stream", "GET,/api/notifications/5fd4c48f-dce8-4930-a998-a2ba2fdf63c0",
+        "GET,/api/notifications/preferences", "PUT,/api/notifications/preferences"})
+    void onlyPersonalOperationsAreForwardedWithAValidatedJwt(String method,String path) throws Exception {
         for(String role:java.util.List.of("CUSTOMER","ADMIN")) {
             String jwt=token(role); var response=call(method,path,jwt);
             assertThat(response.statusCode()).isEqualTo(200);
@@ -56,7 +57,7 @@ class GatewayNotificationTest extends GatewayJwtSupport {
     }
     @ParameterizedTest
     @CsvSource({"POST,/api/notifications", "POST,/api/notifications/123/retry", "GET,/api/notifications/quarantine",
-        "GET,/api/notifications", "PUT,/api/notifications/123", "DELETE,/api/notifications/123",
+        "GET,/api/notifications", "PUT,/api/notifications/123", "DELETE,/api/notifications/preferences", "DELETE,/api/notifications/123",
         "POST,/internal/notifications/accept", "GET,/notification-service/actuator/health"})
     void injectionAndAdministrativeOperationsAreNotExposed(String method,String path) throws Exception {
         assertThat(call(method,path,token("ADMIN")).statusCode()).isEqualTo(403);

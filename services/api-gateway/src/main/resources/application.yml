@@ -10,9 +10,9 @@ spring:
           jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8180/realms/ticketflow/protocol/openid-connect/certs}
   config:
     import:
-      - "configserver:${CONFIG_SERVER_URL:http://localhost:8888}"
-      # En dernier, donc prioritaire : une liste de routes distante remplacerait toutes les nôtres.
       - classpath:gateway-routes.yml
+      # En dernier, donc prioritaire (TP3). Les routes absentes de Git restent servies par VersionedRoutes.
+      - "configserver:${CONFIG_SERVER_URL:http://localhost:8888}"
   cloud:
     config:
       label: main

@@ -18,6 +18,8 @@ Utiliser deux fenêtres : une normale pour karim, une privée pour salma. Mot de
 | 8 | Ouvrir « Mes billets » | Un billet par place, avec QR code. |
 | 9 | Fenêtre de karim : « Actualiser » les réservations reçues | L'organisateur ne voit que ses événements. |
 | 10 | Se connecter avec **amina** | L'administratrice voit tout, avec le nom de l'organisateur. |
+| 11 | Fenêtre privée : « Créer un compte », puis réserver | Keycloak crée le compte avec le rôle CUSTOMER par défaut. Personne ne peut se donner ORGANIZER ou ADMIN. |
+| 12 | « Mon profil » : se désabonner, puis annuler une réservation | Notification lit la préférence avant l'envoi. Les confirmations restent envoyées. |
 
 ## Une démonstration par TP
 

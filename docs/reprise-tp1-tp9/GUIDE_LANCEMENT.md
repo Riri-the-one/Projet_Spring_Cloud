@@ -54,7 +54,7 @@ Arrêter en gardant les données :
 | http://localhost:8888/customer-service/default | Config Server |
 | http://localhost:8180 | Keycloak (console : `admin` / `admin`) |
 
-Comptes du TP8, mot de passe égal au nom : `salma` et `youssef` (CUSTOMER), `karim` (ORGANIZER), `amina` (ADMIN). Ils sont réservés à cette machine.
+Comptes du TP8, mot de passe égal au nom : `salma` et `youssef` (CUSTOMER), `karim` (ORGANIZER), `amina` (ADMIN). Ils sont réservés à cette machine. Un visiteur peut aussi cliquer sur « Créer un compte » : il devient CUSTOMER.
 
 ## Tests
 
@@ -86,6 +86,12 @@ TP9 dans Edge :
 
 ```powershell
 Push-Location tools/e2e; npm install; node tp9.mjs; Pop-Location
+```
+
+Nouveau client dans Edge : inscription, réservation, puis désabonnement des alertes facultatives :
+
+```powershell
+Push-Location tools/e2e; npm install; node inscription.mjs; Pop-Location
 ```
 
 TP3 :

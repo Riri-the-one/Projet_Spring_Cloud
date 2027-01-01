@@ -2,7 +2,7 @@
 
 Notification est intégré avec les overlays Ticket PostgreSQL de la PR #9 fusionnée.
 Pour le lancement complet et les résultats de clôture, voir [livraison finale](ARIJ_FINAL_DELIVERY.md).
-Gateway expose uniquement GET /api/notifications/me et GET /api/notifications/{UUID}.
+Gateway expose GET /api/notifications/me, /stream, /{UUID}, et GET/PUT /api/notifications/preferences.
 Les opérations d'administration restent accessibles directement en local avec ADMIN.
 Les sources métier Customer, Ticket, Event, Booking et Payment ne sont pas modifiées.
 
@@ -26,6 +26,22 @@ contacte jamais Booking et ne peut donc ni annuler une réservation ni modifier 
 Le reçu est uniquement une simulation locale, pas une preuve d'envoi d'e-mail/SMS.
 Un vrai canal externe nécessitera une idempotence fournisseur ; aucune garantie globale
 « exactly once » entre Kafka, une base et un fournisseur externe n'est prétendue.
+
+## Préférences et désabonnement
+
+Chaque client règle deux options facultatives, actives par défaut, dans « Mon profil » :
+
+| Champ | Effet quand il vaut `false` |
+| --- | --- |
+| `cancellations` | les messages d'annulation ne sont plus envoyés |
+| `live` | plus d'alerte en direct sur la cloche ; les messages restent dans l'historique |
+
+Les confirmations et les paiements refusés sont toujours envoyés (RF-07 du cahier des charges).
+« Me désabonner des alertes facultatives » met les deux options à `false`.
+
+Le choix est lu au moment de l'envoi. Un message refusé prend l'état **SKIPPED** : il reste en base, donc un rejeu
+Kafka ne le renvoie pas, mais il n'apparaît pas dans la liste du client. Se réabonner ne renvoie pas les anciens messages.
+Le client est identifié par son JWT ; aucun identifiant n'est accepté dans la requête. Les deux champs sont obligatoires.
 
 ## Kafka et événements en erreur
 
@@ -52,7 +68,8 @@ pas rejoués aveuglément. Un conflit d'UUID conserve toujours la notification i
 Base/compte **ticketflow_notification** dans le serveur PostgreSQL 18.7 existant.
 Secret notification.password aléatoire, distinct de tous les secrets existants, ignoré
 par Git et Docker build. Le service ne reçoit que ce secret via Config Tree.
-Flyway V1 crée l'inbox et les index ; V2 crée les reçus et la quarantaine. DDL validate,
+Flyway V1 crée l'inbox et les index ; V2 crée les reçus et la quarantaine ;
+V3 ajoute les préférences et l'état SKIPPED, sans toucher aux notifications existantes. DDL validate,
 clean interdit, pas de baseline automatique. Le bootstrap initial n'est pas modifié.
 
 ```powershell
@@ -90,6 +107,7 @@ de droit. Le profil propre est résolu via Customer avec le JWT validé, pas par
 | --- | --- |
 | GET /api/notifications/me?page=0 | CUSTOMER/ADMIN, son propre profil, pages de 20 |
 | GET /api/notifications/{eventId} | propriétaire ou ADMIN |
+| GET, PUT /api/notifications/preferences | CUSTOMER/ADMIN, ses propres préférences |
 | GET /api/notifications?page=0 | ADMIN |
 | GET /api/notifications/quarantine?page=0 | ADMIN, métadonnées sans corps brut |
 | POST /api/notifications/{eventId}/retry | ADMIN, uniquement DEAD |
