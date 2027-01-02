@@ -21,6 +21,12 @@
       <p role="status">Chargement du profil…</p>
     } @else if (profile() === 'error') {
       <button (click)="loadProfile()">Réessayer</button>
+    } @else if (profile() === 'missing' && (page === 'orders' || page === 'tickets')) {
+      <!-- Sans profil, aucune réservation n'a pu être créée : la liste est vide. Le profil est demandé à la première réservation. -->
+      <article class="panel">
+        <p>{{ page === 'orders' ? 'Aucune réservation pour le moment.' : 'Aucun billet pour le moment.' }}</p>
+        <a routerLink="/events">Choisir un événement →</a>
+      </article>
     } @else if (profile() === 'missing') {
       <form class="panel" #form="ngForm" (ngSubmit)="createProfile()">
         <h2>Créer mon profil client</h2>
