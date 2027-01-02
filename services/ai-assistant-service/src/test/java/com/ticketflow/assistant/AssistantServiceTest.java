@@ -139,6 +139,8 @@ class AssistantServiceTest {
     @Test void noWritesNoModelAndNoGlobalHistory() {
         assertThat(service.chat(jwt,"Paie ma réservation")).contains("sans transaction");
         assertThat(service.chat(jwt,"Cancel my booking")).contains("can't");
+        assertThat(service.chat(jwt,"Cherche gsk_"+"x".repeat(32))).contains("sans transaction");
+        assertThat(service.chat(jwt,"123456789:"+"x".repeat(35))).contains("sans transaction");
         assertThat(requests).isEmpty();
         answers.add("{\"action\":\"write\"}");
         assertThatThrownBy(() -> service.chat(jwt,"Jazz")).isInstanceOf(AssistantUnavailableException.class);

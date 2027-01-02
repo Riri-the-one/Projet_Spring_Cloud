@@ -12,6 +12,16 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import static org.junit.jupiter.api.Assertions.*;
 
 class BotTest {
+    @Test void credentialsAndInventedIdsNeverReachTools() {
+        Assistant.Reader forbidden = (tool,args)->{throw new AssertionError();};
+        var local = new Assistant(t->{throw new AssertionError();}, forbidden);
+        for (String text : List.of("Cherche gsk_"+"x".repeat(32), "Bearer example", "eyJabc.def.ghi"))
+            assertTrue(local.answer(text).contains("transactions"));
+        var invented = new Assistant(t->Map.of("id",12), forbidden);
+        for (String text : List.of("Concerts à Rabat", "Event 123", "Concert à moins de 12 euros"))
+            assertTrue(invented.answer(text).contains("/event"));
+    }
+
     @Test void policyAndFallback() {
         Assistant.Reader forbidden = (tool,args)->{throw new AssertionError();};
         var bot = new Assistant(t->{throw new AssertionError();},forbidden);

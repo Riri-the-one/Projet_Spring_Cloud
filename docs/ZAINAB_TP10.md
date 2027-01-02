@@ -1,5 +1,24 @@
 # TicketFlow — assistant web et bot Telegram
 
+## Clôture avant intégration — 2 janvier 2027
+
+La fiche de répartition de Zainab définit un lot **public en lecture seule**. La correspondance FR ci-dessous suit cette fiche et [le périmètre MCP](ZAINAB_MCP_IA_TELEGRAM.md). Le [cahier du dépôt](CAHIER_DES_CHARGES.md) emploie RF-09, RF-10 et RF-12, pas la numérotation FR. Ni le texte original des trois FR ni un énoncé autonome du TP10 n’ont été retrouvés : il s’agit d’une vérification fonctionnelle, pas d’une certification mot à mot.
+
+| Périmètre | Contrôle et limite |
+|---|---|
+| FR-015 | Deux outils MCP publics, paramètres bornés, requêtes GET vers Event, exclusion des brouillons, aucune connexion directe à la base. |
+| FR-018 | Intentions validées, fournisseur remplaçable, mock et repli local. Les réponses utilisent les faits retournés par les outils. Le classement web conserve seulement les identifiants du catalogue. |
+| FR-019 | Webhook authentifié, contrôle des doublons et boutons liés à leur utilisateur. Polling de secours exclusif. Le bot séparé sur 8091 diffère de l’adaptateur unique envisagé dans le cahier du dépôt ; faire valider cette séparation par l’équipe. Aucune liaison de compte. |
+| TP10, étapes 2 à 4 | ChatClient Spring AI, prompt versionné, recommandations validées. Les outils Event et Angular restent dans le lot Manar ; les outils privés et la mémoire persistante relèvent de Salma. |
+
+**Corrections vérifiées.** Des chaînes ressemblant à des clés pouvaient être transmises au fournisseur par le texte libre. Les formats courants détectés sont maintenant refusés avant inférence (notamment clés Groq, jetons Bot API et Bearer). Ce filtre ne garantit pas la détection de tous les secrets : ne jamais en saisir dans une question. Le bot refuse aussi de consulter un identifiant proposé par le modèle sans référence explicite et concordante dans le texte. Les boutons utilisent toujours les références validées côté serveur.
+
+**Preuves.** 39 tests Maven ciblés réussis dans une copie combinée avec Manar (`6fda18d`), dont les tests des outils Event, et 15 scénarios de transport simulés. Vérification Git sans conflit avec Manar et avec les branches Salma `d67e3b1` et `702a868` ; aucune validation fonctionnelle d’outils privés non publiés. Les essais réels du web et de Telegram ont été confirmés par Zainab avant les derniers correctifs, pas reproduits sur son bot lors de cette revue.
+
+**PostgreSQL.** La base locale du groupe `ticketflow_event` ne contenait aucun événement. Un export en lecture seule restauré dans une instance temporaire a donné une liste vide côté Event et aucune proposition fictive côté assistant. Sur cette copie uniquement, ajout de deux témoins : Event et le chat authentifié via Gateway et Ollama ont renvoyé Concert Jasmin #742, prix 173 et 241 places restantes ; le brouillon #743 est resté invisible. Event utilisait une connexion en lecture seule, sans migration ni initialisation automatique. La comparaison sur des événements réels du groupe reste à faire une fois le catalogue alimenté. Ce test ne valide pas un déploiement Compose fusionné.
+
+Les sections suivantes décrivent les essais de développement antérieurs. Pour les commandes actuelles, voir [la fiche de soutenance](ZAINAB_SOUTENANCE.md).
+
 **Pour parler à l’assistant complet avant la fusion**, laisser la pile de groupe démarrée pour Keycloak, puis lancer `.\tools\Start-ZainabWeb.ps1` à la racine. Une fenêtre Edge de démonstration se connecte avec le compte fictif `youssef`, ouvre directement le chat et reste ouverte sans envoyer de question. Adresse manuelle : http://localhost:4200/assistant **dans la fenêtre Edge ouverte par le lanceur uniquement** (le navigateur habituel reste sur la pile du groupe). Fermer l’onglet pour arrêter la démo. Le catalogue de cette fenêtre est **H2**, pas le PostgreSQL de l’équipe.
 
 ## Ce qui appartient à chaque lot

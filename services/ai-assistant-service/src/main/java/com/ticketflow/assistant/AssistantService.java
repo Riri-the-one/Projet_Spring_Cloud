@@ -33,6 +33,8 @@ public class AssistantService {
             .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS).build();
     private static final Pattern REFUSE = Pattern.compile(
             "(?iuU)\\b(paie|paye|paiement|pay|réserv|reserv|annul|ach[eè]t|rembours|book\\b|booking|buy|cancel|refund|checkout|compte\\b|account|password|mot de passe|bearer|token\\b|jwt\\b|ignore\\b|system prompt)|eyJ[\\w-]+\\.");
+    private static final Pattern CREDENTIAL = Pattern.compile(
+            "(?i)\\b(?:gsk_|sk-|[0-9]{6,}:[a-z0-9_-]{20,})");
     private static final Pattern ENGLISH = Pattern.compile(
             "(?iuU)\\b(hello|hi|help|what|which|where|when|how|show|list|find|recommend|suggest|the|please|under|seats?|available|price|cost|pay|book|buy|cancel|account|events?|and|its|tell)\\b");
     private final ThreadPoolExecutor workers = new ThreadPoolExecutor(0, 4, 30, TimeUnit.SECONDS,
@@ -78,7 +80,7 @@ public class AssistantService {
 
     private Reply respond(Jwt jwt, String text, boolean ranking) {
         boolean en = ENGLISH.matcher(text).find();
-        if (REFUSE.matcher(text).find() || text.contains(jwt.getTokenValue()))
+        if (REFUSE.matcher(text).find() || CREDENTIAL.matcher(text).find() || text.contains(jwt.getTokenValue()))
             return Reply.text(en ? "I can only read the public catalogue. I can't make transactions or change accounts."
                     : "Je peux seulement consulter le catalogue public, sans transaction ni modification de compte.");
         User user = user(jwt);

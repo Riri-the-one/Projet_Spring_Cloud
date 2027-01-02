@@ -11,6 +11,10 @@ class Assistant {
     interface Reader { String call(String tool, Map<String,Object> args) throws Exception; }
     private final Model model;
     private final Reader reader;
+    private static final Pattern CREDENTIAL = Pattern.compile(
+            "(?i)\\b(?:bearer\\s+|gsk_|sk-|eyJ[\\w-]+\\.)");
+    private static final Pattern REFERENCE = Pattern.compile(
+            "(?iuU)(?:#|\\b(?:id|event|événement|evenement|number|numéro|numero|référence|reference)\\s*[:°]?\\s*)([1-9][0-9]*)\\b");
     private static final Pattern PRIVATE = Pattern.compile(
             "(?iu)\\b(régl[eé]|règle|réserv|reserv|adresse|address|phone|téléphone|carte|card|iban|email|mot de passe|login|identifiant|profile|profil|dossier|solde|balance|ach[eè]t|paie|pay|paye|achèt|achet|annul|billet|commande|compte|book|buy|cancel|ticket|order|account|refund|rembours|my\\b|mes\\b|mon\\b|ma\\b|secret|password|token|privé|private)|@|https?:|\\d{7}");
     private static final Pattern DETAIL = Pattern.compile("(?iu).*(?:event|événement|evenement)\\s*#?\\s*([1-9][0-9]*)[ ?.]*");
@@ -109,7 +113,7 @@ class Assistant {
         boolean en=english(text) || text.startsWith("/") && englishUser;
         if (text.isBlank() || text.length()>400 || text.equals("/start") || text.equals("/help"))
             return menu(en,"mock");
-        if (PRIVATE.matcher(text).find()) return new Reply(refuse(en),"mock");
+        if (PRIVATE.matcher(text).find() || CREDENTIAL.matcher(text).find()) return new Reply(refuse(en),"mock");
         boolean command=text.startsWith("/");
         if (command && !text.matches("/(search .+|event [1-9][0-9]*)")) return menu(en,"mock");
 
@@ -122,6 +126,12 @@ class Assistant {
                     : ex instanceof java.net.http.HttpTimeoutException ? "fallback-timeout" : "fallback";
             try { intent=Intent.validate(mock(text),en); }
             catch (RuntimeException invalid) { return new Reply(help(en),source); }
+        }
+        // A model-generated number is not evidence of the user's intended event.
+        if (intent.kind().equals("id")) {
+            var reference=REFERENCE.matcher(text);
+            if (!reference.find() || !reference.group(1).equals(intent.value()) || reference.find())
+                return menu(en,"mock");
         }
         return read(intent,0,null,source,command,text.matches("(?iu).*(disponib|available|availability).*"));
     }
