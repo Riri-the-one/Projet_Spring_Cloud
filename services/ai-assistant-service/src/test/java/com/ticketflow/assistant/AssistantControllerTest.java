@@ -35,6 +35,7 @@ import org.springframework.test.web.servlet.ResultActions;
 class AssistantControllerTest {
     @Autowired MockMvc mvc;
     @MockitoBean AssistantService assistant;
+    @MockitoBean ConversationStore memory;
 
     /** Un utilisateur par test : la limite de débit est commune à la classe. */
     private ResultActions send(String sub, String path, String body) throws Exception {
@@ -53,6 +54,14 @@ class AssistantControllerTest {
                     .content("{\"message\":\"salut\",\"wish\":\"jazz\"}")).andExpect(status().isUnauthorized());
         }
         mvc.perform(delete("/api/assistant/conversation")).andExpect(status().isUnauthorized());
+        verifyNoInteractions(assistant);
+    }
+
+    @Test
+    void bookingQuestionCannotGrantItselfCustomerRightsOrReachTheModel() throws Exception {
+        send("sub-no-role", "/chat", """
+                {"message":"Quelles sont mes réservations ?", "customerId":42, "roles":["CUSTOMER"]}
+                """).andExpect(status().isForbidden());
         verifyNoInteractions(assistant);
     }
 
@@ -110,8 +119,8 @@ class AssistantControllerTest {
 
     @Test
     void forgetsTheMemoryOfTheCallerOnly() throws Exception {
-        mvc.perform(delete("/api/assistant/conversation").with(jwt().jwt(j -> j.subject("sub-forget"))))
+        mvc.perform(delete("/api/assistant/conversation").with(jwt().jwt(j -> j.subject("sub-forget").claim("iss", "https://test.local"))))
                 .andExpect(status().isNoContent());
-        verify(assistant).forget(tokenOf("sub-forget"));
+        verify(memory).forget(new ConversationStore.User("https://test.local", "sub-forget"));
     }
 }

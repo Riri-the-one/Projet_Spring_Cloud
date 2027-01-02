@@ -239,8 +239,10 @@ services:
     ports: ["127.0.0.1:8087:8087"]
     volumes:
       - ../services/ai-assistant-service/target/ai-assistant-service-0.0.1-SNAPSHOT.jar:/app.jar:ro
+      - assistant-memory:/data/assistant
     environment:
       <<: *java-env
+      ASSISTANT_MEMORY_URL: jdbc:h2:file:/data/assistant/context
       SERVER_PORT: "8087"
       ASSISTANT_GATEWAY_URL: http://api-gateway:8080
       # ASSISTANT_PROVIDER et non AI_PROVIDER : ce nom sert déjà au bot Telegram (mock ou openai).
@@ -280,6 +282,7 @@ services:
       - ./reprise/nginx.conf:/etc/nginx/conf.d/default.conf:ro
 
 volumes:
+  assistant-memory:
   postgres-data:
   keycloak-data:
   ticketflow-kafka-data:
