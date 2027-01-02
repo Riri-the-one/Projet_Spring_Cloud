@@ -24,6 +24,7 @@ finally {
         } catch { $failed+="Arret incomplet du processus $($child.Id)" }
     }
     if ($ZainabDemo.bot) { $ZainabDemo.bot.Dispose() }
+    if ($ZainabDemo.guard) { $ZainabDemo.guard.Dispose() }
     $ZainabDemo.Clear()
     $global:ZainabDemo=$null
 }

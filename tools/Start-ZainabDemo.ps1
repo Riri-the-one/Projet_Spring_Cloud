@@ -1,8 +1,9 @@
-param([switch]$Groq,[switch]$Telegram,[switch]$NoBuild)
+param([switch]$Groq,[switch]$Telegram,[switch]$NoBuild,[switch]$Polling,[string]$StopSignal)
 $ErrorActionPreference='Stop'
 if ($global:ZainabDemo) { throw 'Demo deja lancee dans cette console' }
 . "$PSScriptRoot\Zainab-Transport.ps1"
-if ($Telegram) {
+if ($Polling -and !$Telegram) { throw 'Utiliser -Telegram -Polling.' }
+if ($Telegram -and !$Polling) {
     $cloud=Get-Command cloudflared.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
     if (!$cloud) { throw 'cloudflared absent du PATH : winget install --id Cloudflare.cloudflared --exact ; rouvrir PowerShell.' }
     foreach ($file in 'config.yaml','config.yml') {
@@ -14,7 +15,7 @@ $secureKey=$null
 $originalKey=$env:LLM_API_KEY
 $originalBot=$env:TELEGRAM_BOT_TOKEN
 $originalSecret=$env:TELEGRAM_WEBHOOK_SECRET
-$global:ZainabDemo=@{ processes=@(); secret=[guid]::NewGuid().ToString('N'); live=[bool]$Telegram }
+$global:ZainabDemo=@{ processes=@(); secret=[guid]::NewGuid().ToString('N'); live=[bool]$Telegram; stopSignal=$StopSignal }
 try {
     # Maven et les JVM ne doivent pas heriter de la cle.
     $env:LLM_API_KEY=$null
@@ -25,6 +26,12 @@ try {
         if (!$ZainabDemo.bot.Length) { throw 'Jeton obligatoire' }
         $botName=& "$PSScriptRoot\Telegram-Zainab.ps1" getMe -BotToken $ZainabDemo.bot
         Write-Host "Bot verifie : @$botName"
+        $created=$false
+        $ZainabDemo.guard=[Threading.EventWaitHandle]::new($false,[Threading.EventResetMode]::ManualReset,"Local\TicketFlow-$botName",[ref]$created)
+        if (!$created) { throw 'Ce bot est deja utilise dans une autre console Windows.' }
+        if ((& "$PSScriptRoot\Telegram-Zainab.ps1" getWebhookInfo -BotToken $ZainabDemo.bot).url) {
+            throw 'Webhook existant : aucun remplacement. Arreter la session proprietaire.'
+        }
     }
     if ($Groq -and [string]::IsNullOrWhiteSpace($originalKey)) {
         $secureKey=Read-Host 'Cle API Groq (saisie masquee)' -AsSecureString
@@ -89,6 +96,7 @@ try {
         $limit=(Get-Date).AddSeconds(150)
         $path=if ($i -eq 0) {'/api/events/12'} else {'/actuator/health'}
         while ($true) {
+            if (Test-ZainabStop) { throw 'Demarrage annule.' }
             if ($ZainabDemo.processes[$i].HasExited -or (Get-Date) -gt $limit) {
                 throw "Echec $($names[$i]) : voir services/$($names[$i])/target/demo.log"
             }
@@ -98,9 +106,14 @@ try {
         Write-Host "$($names[$i]) : $($urls[$i])"
     }
     if ($Telegram) {
+        if (Test-ZainabStop) { throw 'Demarrage annule.' }
         Start-ZainabRelay
-        Start-ZainabTunnel $cloud.Source
-        Register-ZainabWebhook
+        if ($Polling) {
+            try { Start-ZainabPolling $botName }
+            finally { & "$PSScriptRoot\Stop-ZainabDemo.ps1" }
+            return
+        }
+        Connect-ZainabWebhook $cloud.Source
         Write-Host "Webhook confirme. Ouvrir https://t.me/$botName et envoyer /start. Garder cette console ouverte."
     }
 } catch { & "$PSScriptRoot\Stop-ZainabDemo.ps1"; throw }
