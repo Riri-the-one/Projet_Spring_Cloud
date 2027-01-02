@@ -1,5 +1,26 @@
 # Fonctions partagees entre la demo manuelle et le test local sans tunnel.
 
+# Un Job Windows par lancement : si la console disparait, le dernier handle est ferme
+# et Windows termine uniquement ses enfants. Aucun balayage des PID ou des noms Java.
+function New-ZainabProcessJob {
+    if (!('TicketFlow.DemoJob' -as [type])) {
+        Add-Type -Path "$PSScriptRoot\DemoJob.cs"
+    }
+    return [TicketFlow.DemoJob]::new()
+}
+
+function Start-ZainabChild([Diagnostics.ProcessStartInfo]$Info) {
+    $child=[Diagnostics.Process]::Start($Info)
+    try {
+        if ($ZainabDemo.job) { $ZainabDemo.job.Attach($child) }
+        return $child
+    } catch {
+        if (!$child.HasExited) { $child.Kill(); $null=$child.WaitForExit(10000) }
+        $child.Dispose()
+        throw
+    }
+}
+
 # Le java.exe du PATH peut etre un lanceur Oracle qui demarre une seconde JVM : Kill n'arreterait que le lanceur.
 function Get-ZainabJava {
     $settings=cmd.exe /c 'java -XshowSettings:properties -version 2>&1'
@@ -27,7 +48,7 @@ function Start-ZainabRelay {
     $info=New-ZainabTransportInfo (Get-ZainabJava) $arguments
     $info.EnvironmentVariables['TELEGRAM_WEBHOOK_SECRET']=$ZainabDemo.secret
     $info.RedirectStandardOutput=$true
-    try { $ZainabDemo.relay=[Diagnostics.Process]::Start($info) }
+    try { $ZainabDemo.relay=Start-ZainabChild $info }
     finally { $info.EnvironmentVariables.Remove('TELEGRAM_WEBHOOK_SECRET') }
     $ready=$ZainabDemo.relay.StandardOutput.ReadLineAsync()
     if (!$ready.Wait(30000) -or $ready.Result -notmatch '^[0-9]{1,5}$' -or $ZainabDemo.relay.HasExited) {
@@ -49,7 +70,7 @@ function Start-ZainabTunnel([string]$Executable) {
     $info=New-ZainabTransportInfo $Executable "tunnel --no-autoupdate --url $($ZainabDemo.origin)"
     $info.RedirectStandardError=$true
     $info.RedirectStandardOutput=$true
-    $ZainabDemo.tunnel=[Diagnostics.Process]::Start($info)
+    $ZainabDemo.tunnel=Start-ZainabChild $info
     # cloudflared publie son URL sur stderr. Ne pas enregistrer les journaux.
     $ZainabDemo.stdout=$ZainabDemo.tunnel.StandardOutput.BaseStream.CopyToAsync([IO.Stream]::Null)
     $reader=$ZainabDemo.tunnel.StandardError
@@ -186,7 +207,7 @@ function Register-ZainabWebhook {
         $current=& $api getWebhookInfo -BotToken $ZainabDemo.bot
         if ($current.url) {
             if ($ZainabDemo.registrationAttempted -and $current.url -ceq $url) { return }
-            throw 'Un webhook existe deja. Aucun remplacement automatique.'
+            throw "Un webhook existe deja. Aucun remplacement automatique. Utiliser l'option 8 du menu."
         }
         Write-Host 'GET HTTPS public : 405 attendu, relais accessible.'
         if (Test-ZainabStop) { throw 'Demarrage annule.' }
@@ -208,7 +229,7 @@ function Register-ZainabWebhook {
 # Premier plan : Ctrl+C declenche le finally du lanceur. Aucun webhook supprime.
 function Start-ZainabPolling([string]$BotName) {
     $api=Join-Path $PSScriptRoot 'Telegram-Zainab.ps1'
-    if ((& $api getWebhookInfo -BotToken $ZainabDemo.bot).url) { throw 'Webhook actif : polling refuse.' }
+    if ((& $api getWebhookInfo -BotToken $ZainabDemo.bot).url) { throw "Webhook actif : polling refuse. Utiliser l'option 8 du menu." }
     $endpoint=[uri]($ZainabDemo.origin+'/webhooks/telegram')
     if ($endpoint.Host -ne '127.0.0.1' -or $endpoint.Scheme -ne 'http') { throw 'Relais non local.' }
     $handler=[Net.Http.HttpClientHandler]::new()
@@ -220,9 +241,9 @@ function Start-ZainabPolling([string]$BotName) {
     $errors=0
     try {
         $client.DefaultRequestHeaders.Add('X-Telegram-Bot-Api-Secret-Token',[string]$ZainabDemo.secret)
-        Write-Host "Polling : ouvrir https://t.me/$BotName et envoyer /start. Ctrl+C pour arreter."
+        Write-Host "Polling : ouvrir https://t.me/$BotName et envoyer /start. Q pour arreter."
         while (!$ZainabDemo.relay.HasExited) {
-            if (Test-ZainabStop) {
+            if ((Test-ZainabStop) -or (![Console]::IsInputRedirected -and [Console]::KeyAvailable -and [Console]::ReadKey($true).Key -eq 'Q')) {
                 # Confirmer uniquement les updates deja traites, sans consommer le suivant.
                 if ($offset) { $null=& $api getUpdates -BotToken $ZainabDemo.bot -Offset $offset -Acknowledge }
                 return

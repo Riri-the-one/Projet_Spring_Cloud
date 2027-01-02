@@ -3,9 +3,11 @@ package com.ticketflow.assistant;
 import com.ticketflow.assistant.ConversationStore.User;
 import com.ticketflow.assistant.EventCatalog.Event;
 import jakarta.annotation.PreDestroy;
+import java.time.Clock;
 import java.time.Duration;
+import java.time.LocalDate;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
@@ -32,11 +34,19 @@ public class AssistantService {
     private static final JsonMapper JSON = JsonMapper.builder()
             .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS).build();
     private static final Pattern REFUSE = Pattern.compile(
-            "(?iuU)\\b(paie|paye|paiement|pay|réserv|reserv|annul|ach[eè]t|rembours|book\\b|booking|buy|cancel|refund|checkout|compte\\b|account|password|mot de passe|bearer|token\\b|jwt\\b|ignore\\b|system prompt)|eyJ[\\w-]+\\.");
+            "(?iuU)\\b(paie|paye|paiement|pay(?!ante?s?\\b)|réserv|reserv|annul|ach[eè]t|rembours|book\\b|booking|buy|cancel|refund|checkout|compte\\b|account|password|mot de passe|bearer|token\\b|jwt\\b|ignore\\b|system prompt)|eyJ[\\w-]+\\.");
     private static final Pattern CREDENTIAL = Pattern.compile(
             "(?i)\\b(?:gsk_|sk-|[0-9]{6,}:[a-z0-9_-]{20,})");
     private static final Pattern ENGLISH = Pattern.compile(
-            "(?iuU)\\b(hello|hi|help|what|which|where|when|how|show|list|find|recommend|suggest|the|please|under|seats?|available|price|cost|pay|book|buy|cancel|account|events?|and|its|tell)\\b");
+            "(?iuU)\\b(hello|hi|help|what|which|where|when|how|show|list|find|recommend|suggest|the|please|under|seats?|available|price|cost|pay|book|buy|cancel|account|events?|and|its|tell|first|second|third|last|today|tomorrow|month|this|paid|free)\\b");
+    private static final Pattern ORDINAL = Pattern.compile(
+            "(?iuU)\\b(premi(?:er|ère)|first|1er|1st|deuxi[èe]me|second[e]?|2nd|troisi[èe]me|third|3rd|"
+            + "derni(?:er|ère)|last|quatri[èe]me|cinqui[èe]me|fourth|fifth|sixi[èe]me|sixth|\\d+(?:th|[èe]me))\\b");
+    private static final Pattern IMPLICIT_SEATS = Pattern.compile(
+            "(?iuU)\\s*(?:et (?:les|ses) places(?: restantes)?|and (?:the )?seats|"
+            + "reste-t-il des places(?: pour (?:celui-ci|celui-là|cet événement))?|"
+            + "(?:how many seats (?:are )?|are there (?:any )?seats )left)\\s*[?!.]*\\s*");
+    private final Clock clock;
     private final ThreadPoolExecutor workers = new ThreadPoolExecutor(0, 4, 30, TimeUnit.SECONDS,
             new SynchronousQueue<>(), Thread.ofVirtual().factory());
     private final ChatClient client;
@@ -46,7 +56,7 @@ public class AssistantService {
     private final boolean ollama;
     private final Duration timeout;
 
-    AssistantService(ChatClient.Builder builder, ConversationStore memory, EventCatalog catalog,
+    AssistantService(ChatClient.Builder builder, ConversationStore memory, EventCatalog catalog, Clock clock,
                      @Value("classpath:assistant-v1.txt") Resource instructions,
                      @Value("${spring.ai.model.chat:ollama}") String provider,
                      @Value("${ticketflow.assistant.timeout:45s}") Duration timeout) throws java.io.IOException {
@@ -54,6 +64,7 @@ public class AssistantService {
         client = builder.clone().defaultAdvisors(ToolCallingAdvisor.builder()
                 .toolExecutionEligibilityChecker(response -> false).build()).build();
         this.catalog = catalog;
+        this.clock = clock;
         this.memory = memory;
         this.system = instructions.getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
         this.ollama = "ollama".equals(provider);
@@ -74,8 +85,9 @@ public class AssistantService {
 
     private User user(Jwt jwt) { return new User(jwt.getClaimAsString("iss"), jwt.getSubject()); }
 
+    // null : conserver la liste (précision ou relance) ; liste vide : recherche sans résultat.
     private record Reply(String answer, List<Recommendations.Pick> picks, List<Long> ids) {
-        static Reply text(String answer) { return new Reply(answer, List.of(), List.of()); }
+        static Reply text(String answer) { return new Reply(answer, List.of(), null); }
     }
 
     private Reply respond(Jwt jwt, String text, boolean ranking) {
@@ -86,7 +98,7 @@ public class AssistantService {
         User user = user(jwt);
         var snapshot = memory.read(user);
         Reply reply = bounded(() -> answer(text, ranking, en, snapshot, catalog.context(jwt.getTokenValue())));
-        if (!reply.ids().isEmpty()) memory.append(user, snapshot, reply.ids());
+        if (reply.ids() != null) memory.append(user, snapshot, reply.ids());
         return reply;
     }
 
@@ -117,7 +129,32 @@ public class AssistantService {
 
     private Reply answer(String text, boolean ranking, boolean en, ConversationStore.Snapshot history,
                          Map<String,Object> context) {
+        var previous = history.turns().isEmpty() ? List.<Long>of() : history.turns().getLast();
+        LocalDate today = LocalDate.now(clock);
+        var ordinal = ORDINAL.matcher(text);
+        if (ordinal.find()) {
+            int index = switch (ordinal.group().toLowerCase(java.util.Locale.ROOT)) {
+                case "premier", "première", "first", "1er", "1st" -> 0;
+                case "deuxième", "deuxieme", "second", "seconde", "2nd" -> 1;
+                case "troisième", "troisieme", "third", "3rd" -> 2;
+                case "quatrième", "quatrieme", "fourth", "4th" -> 3;
+                case "cinquième", "cinquieme", "fifth", "5th" -> 4;
+                case "dernier", "dernière", "last" -> previous.size() - 1;
+                default -> -1;
+            };
+            if (ordinal.find() || EventQuery.ID.matcher(text).find() || index < 0 || index >= previous.size())
+                return clarify(en);
+            // La référence provient exclusivement de la dernière liste affichée. Aucun routage LLM.
+            var query = EventQuery.reference(text, previous.get(index));
+            return lookup(query, ranking, en, text, context, true);
+        }
+        if (IMPLICIT_SEATS.matcher(text).matches()) {
+            if (previous.size() != 1) return clarify(en);
+            return lookup(EventQuery.reference(text, previous.getFirst()), ranking, en, text, context, true);
+        }
+
         var request = prompt("TASK: route", Map.of("question", text, "previousResultIds", history.turns(),
+                "today", today.toString(), "zone", clock.getZone().getId(),
                 "recommendations", ranking));
         if (!catalog.tools().isEmpty()) request.toolCallbacks(catalog.tools()).toolContext(context);
         var output = request.call().chatResponse().getResult().getOutput();
@@ -132,19 +169,31 @@ public class AssistantService {
             var plan = parse(output.getText());
             action = plan.path("action").asString("");
             args = plan.has("args") ? plan.get("args") : JSON.createObjectNode();
+            if (("help".equals(action) || "clarify".equals(action)) && EventQuery.isSearch(text))
+                action = "search_events";
             if ("help".equals(action) && !ranking) return Reply.text(en
                     ? "Hello! Ask me about an event by name or reference, or tell me your city and budget."
                     : "Bonjour ! Indiquez le nom ou la référence d’un événement, ou précisez votre ville et votre budget.");
             if ("clarify".equals(action) && !ranking)
                 return Reply.text(en ? "Which event do you mean?" : "De quel événement s’agit-il ?");
         }
-        var previous = history.turns().isEmpty() ? List.<Long>of() : history.turns().getLast();
-        var query = EventQuery.parse(text, action, args, previous);
+        var query = EventQuery.parse(text, action, args, previous, today, clock.getZone());
+        return lookup(query, ranking, en, text, context, false);
+    }
+
+    private Reply clarify(boolean en) {
+        return Reply.text(en ? "Which event do you mean? Please specify its reference."
+                : "De quel événement s’agit-il ? Précisez sa référence.");
+    }
+
+    private Reply lookup(EventQuery query, boolean ranking, boolean en, String text,
+                         Map<String,Object> context, boolean followUp) {
         var events = new LinkedHashMap<Long,Event>();
-        catalog.read(query.tool(), query.parameters(), context).stream().filter(query::matches)
+        if (!query.impossible()) catalog.read(query.tool(), query.parameters(), context).stream().filter(query::matches)
                 .forEach(e -> events.putIfAbsent(e.id(), e));
-        if (events.isEmpty()) return Reply.text(en ? "No matching public events found." : "Aucun événement public trouvé pour cette recherche.");
-        if (ranking) return rank(text, events, en);
+        if (events.isEmpty()) return followUp ? clarify(en) : new Reply(en ? "No matching public events found."
+                : "Aucun événement public trouvé pour cette recherche.", List.of(), List.of());
+        if (ranking) return rank(query, events, en);
         var ids = events.keySet().stream().limit(5).toList();
         if (events.size() > 1) {
             String choices = ids.stream().map(id -> "#" + id + " « " + events.get(id).title() + " »")
@@ -157,20 +206,16 @@ public class AssistantService {
                 + (en ? ". Remaining seats: " : ". Places restantes : ") + seats + ".";
         if (text.matches("(?isuU).*\\b(devise|currency|mad|dh|euros?)\\b.*"))
             answer += en ? " Currency not provided." : " Devise non précisée.";
-        return new Reply(answer, List.of(), ids);
+        return followUp ? Reply.text(answer) : new Reply(answer, List.of(), ids);
     }
 
-    private Reply rank(String wish, Map<Long,Event> candidates, boolean en) {
-        var response = prompt("TASK: rank", Map.of("wish",wish,"events",candidates.values())).call().content();
-        var ids = parse(response).path("ids");
-        if (!ids.isArray() || ids.size() > 10) throw new IllegalArgumentException();
-        var valid = new LinkedHashSet<Long>();
-        for (var id : ids) {
-            if (!id.isIntegralNumber() || !id.canConvertToLong()) throw new IllegalArgumentException();
-            if (candidates.containsKey(id.asLong())) valid.add(id.asLong());
-        }
-        if (!ids.isEmpty() && valid.isEmpty()) throw new IllegalArgumentException();
-        var picks = valid.stream().limit(3).map(candidates::get)
+    // Pas de second prompt : même une permutation valide suggérée par le modèle pourrait
+    // masquer un candidat. L'ordre Event (date, id) ne dépend d'aucune chaîne du catalogue.
+    private Reply rank(EventQuery query, Map<Long,Event> candidates, boolean en) {
+        var picks = candidates.values().stream()
+                .filter(Event::published).filter(query::matches)
+                .sorted(Comparator.comparing(Event::startsAt).thenComparingLong(Event::id))
+                .limit(3)
                 .map(e -> new Recommendations.Pick(e.id(), e.title(), facts(e, en))).toList();
         return new Reply("", picks, picks.stream().map(Recommendations.Pick::eventId).toList());
     }

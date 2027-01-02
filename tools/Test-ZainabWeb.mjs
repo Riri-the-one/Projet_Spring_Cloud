@@ -1,6 +1,6 @@
-// À lancer sur une compilation combinant Manar et Zainab. Aucune écriture dans la pile Docker.
+// Plateforme fusionnée par défaut. Seul le mode h2 lance des JVM et réécrit les URL.
 import { spawn, execFileSync } from 'node:child_process';
-import { createReadStream, existsSync, openSync, closeSync, statSync } from 'node:fs';
+import { createReadStream, mkdirSync, existsSync, openSync, closeSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { resolve, sep, extname } from 'node:path';
@@ -12,14 +12,16 @@ const root = resolve(process.argv[2] || '.');
 const mode = process.argv[3];
 assert.ok(mode === '--interactive' || mode === '--check', 'Mode attendu : --interactive ou --check');
 const interactive = mode === '--interactive';
+const isolated = process.argv[4] === 'h2';
+const captures = process.argv[5];
 const chatUrl = 'http://localhost:4200/assistant';
 const web = resolve(root, 'frontend/dist/ticketflow-web/browser');
 const { chromium } = createRequire(resolve(root, 'tools/e2e/package.json'))('playwright-core');
 const issuer = 'http://localhost:8180/realms/ticketflow';
 const seed = new URL('zainab-data.sql', import.meta.url);
-const javaHome = execFileSync('cmd.exe', ['/d','/c','java -XshowSettings:properties -version 2>&1'],
+const javaHome = isolated && execFileSync('cmd.exe', ['/d','/c','java -XshowSettings:properties -version 2>&1'],
   { windowsHide: true, encoding: 'utf8' }).match(/^\s*java\.home = (.+)$/m)?.[1].trim();
-assert.ok(javaHome && existsSync(fileURLToPath(seed)) && existsSync(resolve(web, 'index.html')), 'Vérifier JDK, données et build Angular');
+assert.ok(!isolated || javaHome && existsSync(fileURLToPath(seed)) && existsSync(resolve(web, 'index.html')), 'Vérifier JDK, données et build Angular');
 const services = [];
 const loopback = '127.0.0.1';
 const url = port => 'http://' + loopback + ':' + port;
@@ -78,33 +80,35 @@ const stop = () => {
 };
 process.once('SIGINT', () => { stop(); process.exit(130); });
 try {
-  const front = await listen(ui);
-  const [gateway, event, assistant] = await ports();
-  launch('event-service', event, [
-    '--spring.datasource.url=jdbc:h2:mem:zainab', '--spring.datasource.username=sa', '--spring.datasource.password=',
-    '--spring.jpa.hibernate.ddl-auto=create-drop', '--spring.flyway.enabled=false',
-    '--spring.jpa.defer-datasource-initialization=true', '--spring.sql.init.mode=always',
-    '--spring.sql.init.schema-locations=classpath:db/migration/V2__create_event_seat_holds.sql',
-    '--spring.sql.init.data-locations=' + seed.href, '--spring.security.oauth2.resourceserver.jwt.audiences=ticketflow-api',
-  ]);
-  launch('ai-assistant-service', assistant, ['--ticketflow.assistant.gateway-url=' + url(gateway)]);
-  const discovery = '--spring.cloud.discovery.client.simple.instances.';
-  launch('api-gateway', gateway, [
-    '--spring.config.location=classpath:gateway-routes.yml', '--ticketflow.security.audience=ticketflow-api',
-    '--ticketflow.security.cors-origins=http://localhost:4200',
-    discovery + 'event-service[0].uri=' + url(event), discovery + 'ai-assistant-service[0].uri=' + url(assistant),
-  ]);
-  await ready(url(gateway) + '/api/events/12');
-  await ready(url(assistant) + '/actuator/health');
-  const reference = await (await fetch(url(gateway) + '/api/events/12')).json();
-  assert.ok(Number.isInteger(reference.remainingSeats), 'Event de Manar absent');
+  let gateway = 8080, front;
+  if (isolated) {
+    front = await listen(ui);
+    let event, assistant;
+    [gateway, event, assistant] = await ports();
+    launch('event-service', event, [
+      '--spring.datasource.url=jdbc:h2:mem:zainab', '--spring.datasource.username=sa', '--spring.datasource.password=',
+      '--spring.jpa.hibernate.ddl-auto=create-drop', '--spring.flyway.enabled=false',
+      '--spring.jpa.defer-datasource-initialization=true', '--spring.sql.init.mode=always',
+      '--spring.sql.init.schema-locations=classpath:db/migration/V2__create_event_seat_holds.sql',
+      '--spring.sql.init.data-locations=' + seed.href, '--spring.security.oauth2.resourceserver.jwt.audiences=ticketflow-api',
+    ]);
+    launch('ai-assistant-service', assistant, ['--ticketflow.assistant.gateway-url=' + url(gateway), '--assistant.memory.url=jdbc:h2:mem:webdemo', '--booking.service.url=http://127.0.0.1:1']);
+    const discovery = '--spring.cloud.discovery.client.simple.instances.';
+    launch('api-gateway', gateway, [
+      '--spring.config.location=classpath:gateway-routes.yml', '--ticketflow.security.audience=ticketflow-api',
+      '--ticketflow.security.cors-origins=http://localhost:4200',
+      discovery + 'event-service[0].uri=' + url(event), discovery + 'ai-assistant-service[0].uri=' + url(assistant),
+    ]);
+    await ready(url(gateway) + '/api/events/12');
+    await ready(url(assistant) + '/actuator/health');
+  }
   browser = await chromium.launch({ channel: 'msedge', headless: !interactive,
-    args: ['--host-resolver-rules=MAP localhost:4200 127.0.0.1:' + front] });
-  const context = await browser.newContext({ viewport: null });
+    args: isolated ? ['--host-resolver-rules=MAP localhost:4200 127.0.0.1:' + front] : [] });
+  const context = await browser.newContext({ viewport: interactive ? null : { width: 1360, height: 940 } });
   const page = await context.newPage();
   page.setDefaultTimeout(60000);
   // Ne jamais envoyer de requête métier à la pile de groupe depuis la fenêtre de test.
-  await context.route('http://localhost:8080/**', async route => {
+  if (isolated) await context.route('http://localhost:8080/**', async route => {
     const req = route.request();
     const target = new URL(req.url());
     if (!/^\/api\/(assistant\/|events(?:\/|$))/.test(target.pathname)) return route.fulfill({ status: 404 });
@@ -138,7 +142,13 @@ try {
     await page.bringToFront();
     await page.locator('#assistant-message').focus();
     console.log('Discussion libre : ' + chatUrl + ' (dans cette fenêtre Edge uniquement).');
-    console.log('Gardez cette console ouverte. Fermez cet onglet pour arrêter la démo.');
+    console.log('Q ou fermeture de cet onglet pour arrêter la démo.');
+    if (process.stdin.isTTY) {
+      process.stdin.setRawMode(true);
+      process.stdin.on('data', data => {
+        if (['q','Q','\u0003'].includes(String(data))) page.close().catch(() => {});
+      });
+    }
     const signal = process.env.TF_WEB_STOP_SIGNAL;
     if (signal) {
       while (!page.isClosed() && !existsSync(signal)) await sleep(400);
@@ -146,20 +156,52 @@ try {
       await page.waitForEvent('close',{ timeout:0 });
     }
   } else {
-    const chat = await submit('Envoyer','Combien de places pour #12 ?',200);
-    assert.ok([reference.title, reference.price, reference.remainingSeats].every(v => chat.answer.includes(String(v))));
-    await page.locator('.message:not(.user)').filter({ hasText:String(reference.remainingSeats) }).waitFor();
-    const ranking = await submit('Recommander','Un concert à Rabat à moins de 150',200);
-    assert.equal(ranking.picks[0]?.eventId, reference.id);
-    await page.locator('.recommendation a').filter({ hasText:reference.title }).waitFor();
+    const snap = async name => {
+      if (!captures) return;
+      mkdirSync(captures, { recursive:true });
+      await page.locator('.conversation').evaluate(log => log.scrollTop = log.scrollHeight);
+      await page.locator('section.assistant').screenshot({ path:resolve(captures,name+'.png') });
+    };
+    const filters = new URLSearchParams({ categorie:'CONCERT', page:'0', size:'10' });
+    if (!isolated) {
+      const [from,to] = execFileSync('java',[resolve(root,'tools/EventMonth.java'),
+        process.env.ASSISTANT_ZONE || 'Africa/Casablanca'],{ encoding:'utf8', windowsHide:true }).trim().split(/\r?\n/);
+      filters.set('from',from);
+      filters.set('to',to);
+    }
+    const response = await fetch(url(gateway) + '/api/events?' + filters);
+    assert.ok(response.ok, 'API Event indisponible');
+    const events = await response.json();
+    const question = isolated ? 'Quels concerts ?' : 'Quels concerts ce mois-ci ?';
+    const chat = await submit('Envoyer', question, 200);
+    if (!events.length) {
+      assert.match(chat.answer,/Aucun événement/);
+      console.log('Aucun concert dans la période vérifiée : relance et classement non validés.');
+    } else {
+      const reference = events[0];
+      assert.deepEqual([...chat.answer.matchAll(/#(\d+)/g)].map(m=>Number(m[1])), events.slice(0,5).map(e=>e.id));
+      const stock = await submit('Envoyer','Reste-t-il des places pour le premier ?',200);
+      assert.ok(stock.answer.includes(reference.title) && stock.answer.includes('Places restantes : '+reference.remainingSeats+'.'));
+      await page.locator('.message:not(.user)').filter({ hasText:'Places restantes :' }).waitFor();
+      await snap('01-concerts-stock');
+      const ranking = await submit('Recommander',question,200);
+      assert.deepEqual(ranking.picks.map(p=>[p.eventId,p.title]), events.slice(0,3).map(e=>[e.id,e.title]));
+      await page.locator('.recommendation a').first().waitFor();
+      await snap('02-recommandations');
+      const last = await submit('Envoyer','Et le dernier ?',200);
+      assert.ok(last.answer.includes('(#'+ranking.picks.at(-1).eventId+')'));
+      await page.locator('.message:not(.user)').filter({ hasText:last.answer }).waitFor();
+      await snap('03-derniere-reference');
+    }
     await submit('Nouvelle conversation','',204);
     await page.locator('.welcome').waitFor();
-    console.log('OK : interface authentifiée, comparaison Event H2 et remise à zéro.');
+    console.log('OK : interface authentifiée, comparaison Event',isolated?'H2':'plateforme','et remise à zéro.');
   }
 } catch (error) {
-  console.error('Échec du test web :', error.name, '— vérifier les builds, Keycloak, Ollama et les journaux web-demo.log.');
+  console.error('Échec du test web :', error.name, error.stack?.match(/Test-ZainabWeb.mjs:\d+/)?.[0] || '', '— vérifier Keycloak, Gateway et Ollama.');
   process.exitCode = 1;
 } finally {
+  if (process.stdin.isTTY && process.stdin.isRaw) { process.stdin.setRawMode(false); process.stdin.pause(); }
   stop();
   await browser?.close();
 }

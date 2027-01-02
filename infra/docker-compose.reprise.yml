@@ -248,7 +248,8 @@ services:
       # ASSISTANT_PROVIDER et non AI_PROVIDER : ce nom sert déjà au bot Telegram (mock ou openai).
       AI_PROVIDER: ${ASSISTANT_PROVIDER:-ollama}
       OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
-      OLLAMA_MODEL: ${OLLAMA_MODEL:-llama3.1}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-llama3.2:latest}
+      ASSISTANT_ZONE: ${ASSISTANT_ZONE:-Africa/Casablanca}
       ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-haiku-4-5}
       # Aucune valeur par défaut : la clé vient de votre terminal, jamais d'un fichier versionné.
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}

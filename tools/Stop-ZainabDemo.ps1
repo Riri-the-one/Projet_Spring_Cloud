@@ -13,15 +13,15 @@ try {
     }
 } catch { $failed+='Telegram : retrait non confirme, verifier getWebhookInfo manuellement' }
 finally {
+    # Fermer le groupe après le retrait du webhook, puis attendre la libération des journaux.
+    if ($ZainabDemo.job) { $ZainabDemo.job.Dispose() }
     foreach ($child in (@($ZainabDemo.tunnel,$ZainabDemo.relay)+$ZainabDemo.processes)) {
         if (!$child) { continue }
         try {
-            if (!$child.HasExited) {
-                $child.Kill()
-                if (!$child.WaitForExit(10000)) { throw 'Delai' }
-            }
-            $child.Dispose()
-        } catch { $failed+="Arret incomplet du processus $($child.Id)" }
+            if (!$ZainabDemo.job -and !$child.HasExited) { $child.Kill() }
+            if (!$child.WaitForExit(15000)) { throw 'Delai' }
+        } catch { $failed+="Arret incomplet du processus $($child.Id) : $($_.Exception.GetType().Name)" }
+        finally { $child.Dispose() }
     }
     if ($ZainabDemo.bot) { $ZainabDemo.bot.Dispose() }
     if ($ZainabDemo.guard) { $ZainabDemo.guard.Dispose() }

@@ -3,6 +3,7 @@ package com.ticketflow.assistant;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import java.math.BigDecimal;
 import java.time.Instant;
+import com.ticketflow.assistant.tools.EventTools;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -10,28 +11,16 @@ import java.util.Set;
 import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.support.ToolCallbacks;
 import org.springframework.ai.tool.ToolCallback;
-import org.springframework.context.ApplicationContext;
 import org.springframework.stereotype.Component;
-import org.springframework.util.ClassUtils;
 import tools.jackson.databind.json.JsonMapper;
 
-/** Liaison optionnelle au seul composant de Manar, absent sur main. */
+/** Seules les lectures Event sont proposées au modèle ; le JWT reste dans ToolContext. */
 @Component
 class EventCatalog {
-    private static final String TYPE = "com.ticketflow.assistant.tools.EventTools";
     static final Set<String> READS = Set.of("search_events", "get_event", "get_remaining_seats");
     private final List<ToolCallback> callbacks;
-    private final String tokenKey;
-
-    EventCatalog(ApplicationContext context) throws ReflectiveOperationException {
-        if (!ClassUtils.isPresent(TYPE, context.getClassLoader())) {
-            callbacks = List.of();
-            tokenKey = null;
-            return;
-        }
-        Class<?> type = ClassUtils.forName(TYPE, context.getClassLoader());
-        tokenKey = (String) type.getField("ACCESS_TOKEN").get(null);
-        callbacks = allowed(context.getBean(type));
+    EventCatalog(EventTools tools) {
+        callbacks = allowed(tools);
     }
 
     static List<ToolCallback> allowed(Object bean) {
@@ -44,7 +33,7 @@ class EventCatalog {
     List<ToolCallback> tools() { return callbacks; }
 
     Map<String,Object> context(String token) {
-        return tokenKey == null ? Map.of() : Map.of(tokenKey, token);
+        return Map.of(EventTools.ACCESS_TOKEN, token);
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

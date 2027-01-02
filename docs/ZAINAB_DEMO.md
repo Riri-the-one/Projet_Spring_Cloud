@@ -1,5 +1,7 @@
 # TicketFlow • démonstration en trois minutes
 
+> **Secours H2, sans bot réel.** Ce parcours conserve les identifiants de démonstration. Pour le site fusionné et Telegram en parallèle sur PostgreSQL, suivre le [guide après redémarrage](ZAINAB_SOUTENANCE.md). [Captures et preuves](ZAINAB_TP10.md).
+
 Depuis la racine, dans **une même console Windows PowerShell**, avant de parler :
 
 ~~~powershell

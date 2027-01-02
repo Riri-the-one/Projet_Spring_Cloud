@@ -4,16 +4,18 @@ Lot Zainab FERTALA · FR-015 (MCP), FR-018 (assistant), FR-019 (bot), FR-021 (s�
 
 **TP10 :** l’assistant web sur 8087 est distinct de ce bot. Le webhook accepte maintenant aussi les `callback_query` pour la navigation inline. L’état éphémère du clavier n’est pas une mémoire de conversation. Voir [tests et limites des boutons](ZAINAB_TP10.md#telegram).
 
+**Lancement après fusion.** Le [menu Windows](ZAINAB_SOUTENANCE.md) utilise par défaut le catalogue commun. En direct, ajouter `-CommonCatalog` à Start-ZainabDemo pour réutiliser Event sur 8082 sans lancer de JVM Event ni charger le SQL. Sans cette option, le script direct reste autonome sur H2. Les JVM de démo écoutent sur des ports dynamiques de boucle locale, affichés au démarrage. Le menu peut arrêter ses sessions avec 6. Les deux modes se testent sans réseau Telegram en omettant `-Telegram` et `-Groq`.
+
 ~~~mermaid
 flowchart LR
   T[Telegram] -->|HTTPS| C[Cloudflare Quick Tunnel]
   C --> R[Relais local]
-  R -->|POST /webhooks/telegram| G[Gateway 8080]
+  R -->|POST /webhooks/telegram| G[Gateway locale]
   P[Script mock] --> G
-  G -->|secret webhook| A[Assistant 8091]
+  G -->|secret webhook| A[Telegram Bot Service]
   A <-->|intention JSON| L[Règles locales ou LLM]
-  A <-->|Streamable HTTP /mcp + Bearer| M[MCP privé 8090]
-  M <-->|GET /api/events ou détail| E[Event 8082]
+  A <-->|Streamable HTTP /mcp + Bearer| M[MCP privé]
+  M <-->|GET /api/events ou détail| E[Event commun ou H2]
   A -->|texte simple| S[sendMessage ou capture locale]
 ~~~
 
@@ -94,7 +96,9 @@ if ($LASTEXITCODE) { throw 'Construction Docker' }
 
 L’extension s’utilise avec le socle du groupe déjà configuré, pas comme démo isolée. Vérifier d’abord la disponibilité de son Event sur 8082. Dans un environnement dédié où la recréation de Gateway et Event est prévue, utiliser `docker compose @compose up -d event-service mcp-tool-server telegram-bot-service api-gateway`. Le réseau interne catalogue relie Event, MCP et assistant. Aucun port ajouté sur l’hôte. L’assistant rejoint aussi le réseau par défaut pour la Gateway et les sorties HTTPS. Les images Java 21 tournent sous UID 10001 avec curl pour la santé. Ne pas régénérer les secrets entre deux services.
 
-#### Avec l'application complète
+#### Variante Compose avec l'application complète
+
+Cette variante n’est pas nécessaire avec le menu ou `-CommonCatalog`. Ne pas superposer les deux déploiements.
 
 Après `tools/Start-Reprise.ps1`, dans la même console, avec deux secrets locaux distincts et l'assistant en mode mock :
 
@@ -142,7 +146,7 @@ kind : keyword, venue, id, list, refuse ou clarify. value : texte borné, identi
 
 ### Telegram réel depuis un téléphone
 
-**Secours sans tunnel** : depuis la racine, lancer `.\tools\Start-ZainabDemo.ps1 -Groq -Telegram -Polling -NoBuild` après compilation. Aucun besoin de cloudflared dans ce mode. Le bot doit être sans webhook actif et sans autre lecteur. Les messages et clics passent par le même relais local authentifié. Garder la console ouverte et arrêter avec Ctrl+C. Le webhook HTTPS reste le mode par défaut pour la soutenance.
+**Secours sans tunnel** : depuis la racine, lancer `.\tools\Start-ZainabDemo.ps1 -Groq -Telegram -Polling -NoBuild` après compilation. Aucun besoin de cloudflared dans ce mode. Le bot doit être sans webhook actif et sans autre lecteur. Les messages et clics passent par le même relais local authentifié. Garder la console ouverte et arrêter avec Q (Ctrl+C en secours). Le webhook HTTPS reste le mode par défaut pour la soutenance.
 
 Le bot doit avoir été créé avec @BotFather. Conserver le jeton dans un gestionnaire de secrets. Aucune clé dans un fichier, dans les arguments ou dans une conversation. Installer le client Windows une seule fois avec WinGet, puis **rouvrir PowerShell** pour recharger le PATH :
 
@@ -222,7 +226,7 @@ if ($LASTEXITCODE) { throw 'Assistant' }
 
 ### Dépannage et limites
 
-- Échec au démarrage : lire target/demo.log du module indiqué, vérifier Java 21 et les ports affichés. Après -Panne, arrêter puis redémarrer. Ne pas fermer la console avant Stop.
+- Échec au démarrage : lire `target/demo-<session>.log` du module indiqué, vérifier Java 21 et les ports affichés. Après -Panne, arrêter puis redémarrer. Ne pas fermer la console avant Stop.
 - 403 : comparer les sources de configuration du secret sans l’afficher. Catalogue indisponible : vérifier Event directement, puis la santé MCP, son URL et le Bearer partagé. Docker Desktop arrêté : utiliser la procédure Maven.
 - P2 hors lot : persistance distribuée de l’idempotence, file durable et suivi de livraison. Aucune liaison de compte, réservation, annulation, paiement ou mémoire conversationnelle.
 
