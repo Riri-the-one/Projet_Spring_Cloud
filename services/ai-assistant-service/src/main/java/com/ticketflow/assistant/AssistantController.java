@@ -24,12 +24,16 @@ class AssistantController {
     record RecommendRequest(@NotBlank(message = "Le souhait est vide") String wish) {}
 
     private final AssistantService assistant;
+    private final BookingTools bookings;
+    private final ConversationStore memory;
     private final RateLimiter limiter;
     private final int maxLength;
 
-    AssistantController(AssistantService assistant, RateLimiter limiter,
+    AssistantController(AssistantService assistant, RateLimiter limiter, BookingTools bookings, ConversationStore memory,
                         @Value("${ticketflow.assistant.max-message-length:500}") int maxLength) {
         this.assistant = assistant;
+        this.bookings = bookings;
+        this.memory = memory;
         this.limiter = limiter;
         this.maxLength = maxLength;
     }
@@ -37,7 +41,8 @@ class AssistantController {
     @PostMapping("/chat")
     ChatReply chat(@Valid @RequestBody ChatRequest request, @AuthenticationPrincipal Jwt jwt) {
         check(jwt, request.message());
-        return new ChatReply(assistant.chat(jwt, request.message()));
+        return new ChatReply(bookings.reply(jwt, request.message())
+                .orElseGet(() -> assistant.chat(jwt, request.message())));
     }
 
     @PostMapping("/recommendations")
@@ -49,7 +54,7 @@ class AssistantController {
     @DeleteMapping("/conversation")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void forget(@AuthenticationPrincipal Jwt jwt) {
-        assistant.forget(jwt);
+        memory.forget(new ConversationStore.User(jwt.getClaimAsString("iss"), jwt.getSubject()));
     }
 
     /** Avant l'appel au modèle : un refus ne coûte rien. */
