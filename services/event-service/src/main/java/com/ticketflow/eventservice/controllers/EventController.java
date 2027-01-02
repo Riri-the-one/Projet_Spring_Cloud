@@ -6,6 +6,11 @@ import org.springframework.web.server.ResponseStatusException;
 import com.ticketflow.eventservice.dto.EventRequest;
 import com.ticketflow.eventservice.dto.EventResponse;
 import com.ticketflow.eventservice.entities.Event;
+import com.ticketflow.eventservice.entities.CategorieEvenement;
+import com.ticketflow.eventservice.service.EventAvailability;
+import java.time.Instant;
+import java.math.BigDecimal;
+import org.springframework.format.annotation.DateTimeFormat;
 import com.ticketflow.eventservice.service.EventService;
 import jakarta.validation.Valid;
 import java.net.URI;
@@ -27,9 +32,11 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 public class EventController {
 
     private final EventService service;
+    private final EventAvailability availability;
 
-    public EventController(EventService service) {
+    public EventController(EventService service, EventAvailability availability) {
         this.service = service;
+        this.availability = availability;
     }
 
     @PostMapping
@@ -44,8 +51,8 @@ public class EventController {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
         }
 
-        EventResponse created = EventResponse.managed(
-                service.create(request, issuer, subject, jwt.getClaimAsString("preferred_username")));
+        EventResponse created = availability.response(
+                service.create(request, issuer, subject, jwt.getClaimAsString("preferred_username")), true);
         URI location = ServletUriComponentsBuilder.fromCurrentRequest()
                 .path("/{id}")
                 .buildAndExpand(created.id())
@@ -62,14 +69,11 @@ public class EventController {
                 ? service.listAll()
                 : service.listOwnedEvents(jwt.getClaimAsString("iss"), jwt.getSubject());
 
-        return events
-                .stream()
-                .map(EventResponse::managed)
-                .toList();
+        return availability.responses(events, true);
     }
     @GetMapping("/{id}")
     EventResponse get(@PathVariable Long id) {
-        return EventResponse.from(service.getPublished(id));
+        return availability.response(service.getPublished(id), false);
     }
 
     /** Public catalog: PUBLISHED events only. */
@@ -77,12 +81,24 @@ public class EventController {
     ResponseEntity<List<EventResponse>> list(
             @RequestParam(required = false) String venue,
             @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to,
+            @RequestParam(required = false) BigDecimal minPrice,
+            @RequestParam(required = false) BigDecimal maxPrice,
+            @RequestParam(required = false) CategorieEvenement categorie,
             @RequestParam(required = false) Integer page,
             @RequestParam(required = false) Integer size
     ) {
-        if (keyword == null && page == null && size == null) {
+        if ((from != null && to != null && !from.isBefore(to))
+                || (minPrice != null && minPrice.signum() < 0)
+                || (maxPrice != null && maxPrice.signum() < 0)
+                || (minPrice != null && maxPrice != null && minPrice.compareTo(maxPrice) > 0)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Filtres invalides");
+        }
+        if (keyword == null && page == null && size == null && from == null && to == null
+                && minPrice == null && maxPrice == null && categorie == null) {
             return ResponseEntity.ok(
-                    service.listPublished(venue).stream().map(EventResponse::from).toList()
+                    availability.responses(service.listPublished(venue), false)
             );
         }
 
@@ -94,11 +110,11 @@ public class EventController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Pagination invalide");
         }
 
-        var results = service.searchPublished(venue, keyword, pageNumber, pageSize);
+        var results = service.searchPublished(venue, keyword, from, to, minPrice, maxPrice, categorie, pageNumber, pageSize);
 
         return ResponseEntity.ok()
                 .header("X-Total-Count", String.valueOf(results.getTotalElements()))
-                .body(results.map(EventResponse::from).getContent());
+                .body(availability.responses(results.getContent(), false));
     }
 
     @PutMapping("/{id}")
@@ -108,25 +124,25 @@ public class EventController {
             JwtAuthenticationToken authentication
     ) {
         Jwt jwt = authentication.getToken();
-        return EventResponse.managed(service.update(
+        return availability.response(service.update(
                 id, request, jwt.getClaimAsString("iss"), jwt.getSubject(), isAdmin(authentication)
-        ));
+        ), true);
     }
 
     @PostMapping("/{id}/publish")
     EventResponse publish(@PathVariable Long id, JwtAuthenticationToken authentication) {
         Jwt jwt = authentication.getToken();
-        return EventResponse.managed(service.publish(
+        return availability.response(service.publish(
                 id, jwt.getClaimAsString("iss"), jwt.getSubject(), isAdmin(authentication)
-        ));
+        ), true);
     }
 
     @PostMapping("/{id}/close")
     EventResponse close(@PathVariable Long id, JwtAuthenticationToken authentication) {
         Jwt jwt = authentication.getToken();
-        return EventResponse.managed(service.close(
+        return availability.response(service.close(
                 id, jwt.getClaimAsString("iss"), jwt.getSubject(), isAdmin(authentication)
-        ));
+        ), true);
     }
 
     private boolean isAdmin(JwtAuthenticationToken authentication) {

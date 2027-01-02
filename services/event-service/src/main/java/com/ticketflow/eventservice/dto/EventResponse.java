@@ -17,6 +17,7 @@ public record EventResponse(
         Instant startsAt,
         BigDecimal price,
         int capacity,
+        int remainingSeats,
         EventStatus status,
         Instant createdAt,
         CategorieEvenement categorie,
@@ -24,16 +25,16 @@ public record EventResponse(
 ) {
 
     /** Public view: the organizer is not disclosed. */
-    public static EventResponse from(Event e) {
-        return of(e, null);
+    public static EventResponse from(Event e, int remainingSeats) {
+        return of(e, null, remainingSeats);
     }
 
     /** View of the organizer area: also tells who owns the event. */
-    public static EventResponse managed(Event e) {
-        return of(e, e.getOwnerName());
+    public static EventResponse managed(Event e, int remainingSeats) {
+        return of(e, e.getOwnerName(), remainingSeats);
     }
 
-    private static EventResponse of(Event e, String organizer) {
+    private static EventResponse of(Event e, String organizer, int remainingSeats) {
         return new EventResponse(
                 e.getId(),
                 e.getTitle(),
@@ -42,6 +43,7 @@ public record EventResponse(
                 e.getStartsAt(),
                 e.getPrice(),
                 e.getCapacity(),
+                remainingSeats,
                 e.getStatus(),
                 e.getCreatedAt(),
                 e.getCategorie(),

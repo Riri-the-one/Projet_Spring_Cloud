@@ -29,6 +29,10 @@ class EventControllerTest {
 
     @Autowired
     MockMvc mockMvc;
+    @Autowired
+    com.ticketflow.eventservice.service.EventSeatHoldService seatHolds;
+    @Autowired
+    org.springframework.jdbc.core.JdbcTemplate jdbc;
     @MockitoBean
     private JwtDecoder jwtDecoder;
 
@@ -291,5 +295,65 @@ class EventControllerTest {
     void unknownEventReturns404() throws Exception {
         mockMvc.perform(get("/api/events/{id}", 999999))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void remainingSeatsFollowActiveHoldsAndReleases() throws Exception {
+        String id = createEvent(uniqueTitle("stock"), 3);
+        mockMvc.perform(post("/api/events/{id}/publish", id)
+                        .header("Authorization", "Bearer organizer-test-token"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.remainingSeats").value(3));
+        long eventId = Long.parseLong(id);
+        org.assertj.core.api.Assertions.assertThat(seatHolds.hold(eventId, "request-a", 3)).isTrue();
+        mockMvc.perform(get("/api/events/{id}", id))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.remainingSeats").value(0));
+        mockMvc.perform(get("/api/events").param("keyword", "stock"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id==" + id + ")].remainingSeats").value(org.hamcrest.Matchers.contains(0)));
+        seatHolds.release(eventId, "request-a");
+        mockMvc.perform(get("/api/events/{id}", id))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.remainingSeats").value(3));
+    }
+
+    @Test
+    void filtersAreCombinedAndInvalidBoundsRejected() throws Exception {
+        String title = uniqueTitle("filters");
+        Instant date = Instant.now().plus(30, ChronoUnit.DAYS);
+        String json = body(title, date, 10).replace("}", ",\"categorie\":\"CONCERT\"}");
+        String location = mockMvc.perform(post("/api/events")
+                        .header("Authorization", "Bearer organizer-test-token")
+                        .contentType(MediaType.APPLICATION_JSON).content(json))
+                .andExpect(status().isCreated()).andReturn().getResponse().getHeader("Location");
+        String id = location.substring(location.lastIndexOf('/') + 1);
+        mockMvc.perform(post("/api/events/{id}/publish", id)
+                        .header("Authorization", "Bearer organizer-test-token")).andExpect(status().isOk());
+        mockMvc.perform(get("/api/events").param("keyword", title).param("venue", "Casablanca")
+                        .param("from", date.minusSeconds(1).toString()).param("to", date.plusSeconds(1).toString())
+                        .param("minPrice", "100").param("maxPrice", "150").param("categorie", "CONCERT"))
+                .andExpect(status().isOk()).andExpect(header().string("X-Total-Count", "1"))
+                .andExpect(jsonPath("$[0].id").value(Integer.parseInt(id)));
+        mockMvc.perform(get("/api/events").param("keyword", title).param("categorie", "SPORT"))
+                .andExpect(status().isOk()).andExpect(header().string("X-Total-Count", "0"));
+        mockMvc.perform(get("/api/events").param("minPrice", "200").param("maxPrice", "10"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void auditRecordsAuthenticatedActorAndSuccessfulTransitionsOnly() throws Exception {
+        String id = createEvent(uniqueTitle("audit"), 10);
+        mockMvc.perform(post("/api/events/{id}/close", id)
+                        .header("Authorization", "Bearer organizer-test-token")).andExpect(status().isConflict());
+        mockMvc.perform(post("/api/events/{id}/publish", id)
+                        .header("Authorization", "Bearer organizer-test-token")).andExpect(status().isOk());
+        mockMvc.perform(post("/api/events/{id}/close", id)
+                        .header("Authorization", "Bearer organizer-test-token")).andExpect(status().isOk());
+        var rows = jdbc.queryForList("SELECT action, actor_subject, actor_issuer FROM event_audit WHERE event_id = ? ORDER BY id",
+                Long.parseLong(id));
+        org.assertj.core.api.Assertions.assertThat(rows).extracting(row -> row.get("action"))
+                .containsExactly("CREATED", "PUBLISHED", "CLOSED");
+        org.assertj.core.api.Assertions.assertThat(rows).allSatisfy(row -> {
+            org.assertj.core.api.Assertions.assertThat(row.get("actor_subject")).isEqualTo("organizer-test");
+            org.assertj.core.api.Assertions.assertThat(row.get("actor_issuer")).isEqualTo("https://keycloak.test/realms/ticketflow");
+        });
     }
 }

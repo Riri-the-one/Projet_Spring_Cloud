@@ -23,6 +23,8 @@ export const routes: Routes = [
   { path: 'client/profile', component: CustomerSpace, canActivate: customerOnly, data: { page: 'profile' }, title: 'TicketFlow – Mon profil' },
   { path: '', redirectTo: 'events', pathMatch: 'full' },
   { path: 'events', component: EventCatalog, title: 'TicketFlow – Événements' },
+  { path: 'assistant', loadComponent: () => import('./features/assistant/assistant-chat').then(m => m.AssistantChat),
+    canActivate: [authGuard, roleGuard('CUSTOMER', 'ORGANIZER', 'ADMIN')], title: 'TicketFlow – Assistant' },
   { path: 'events/:id', component: EventDetail, title: 'TicketFlow – Événement' },
   {
     path: 'organizer/events',

@@ -1,0 +1,46 @@
+<section class="assistant">
+  <header class="assistant-heading">
+    <div>
+      <h1>Assistant TicketFlow</h1>
+      <p>Découvrez des événements et vérifiez les places disponibles.</p>
+    </div>
+    <button type="button" class="tf-secondary" [disabled]="busy()" (click)="clear()">Nouvelle conversation</button>
+  </header>
+
+  <div class="conversation" role="log" aria-live="polite" aria-label="Conversation">
+    @if (messages().length === 0) {
+      <div class="welcome">
+        <h2>Comment puis-je vous aider ?</h2>
+        <div class="suggestions">
+          <button type="button" class="tf-secondary" (click)="draft.set('Quels concerts sont disponibles à Casablanca ?')">Concerts à Casablanca</button>
+          <button type="button" class="tf-secondary" (click)="draft.set('Quels événements sont à moins de 150 DH ?')">Événements à moins de 150 DH</button>
+        </div>
+      </div>
+    }
+    @for (message of messages(); track $index) {
+      <article class="message" [class.user]="message.role === 'user'">
+        <span class="speaker">{{ message.role === 'user' ? 'Vous' : 'TicketFlow' }}</span>
+        <p>{{ message.text }}</p>
+        @for (pick of message.picks ?? []; track $index) {
+          <div class="recommendation">
+            <a [routerLink]="['/events', pick.eventId]">{{ pick.title }}</a>
+            <p>{{ pick.reason }}</p>
+          </div>
+        }
+      </article>
+    }
+    @if (busy()) { <p class="waiting" role="status">Un instant…</p> }
+  </div>
+
+  @if (error()) { <p class="tf-state tf-error" role="alert">{{ error() }}</p> }
+  <form class="composer" (submit)="$event.preventDefault(); send()">
+    <label for="assistant-message">Votre message</label>
+    <textarea id="assistant-message" rows="3" maxlength="500" [value]="draft()"
+      (input)="draft.set($any($event.target).value)" placeholder="Posez une question sur les événements…" [disabled]="busy()"></textarea>
+    <div class="actions">
+      <span>{{ draft().length }}/500</span>
+      <button type="button" class="tf-secondary" [disabled]="busy() || !draft().trim()" (click)="send(true)">Recommander</button>
+      <button type="submit" [disabled]="busy() || !draft().trim()">Envoyer</button>
+    </div>
+  </form>
+</section>

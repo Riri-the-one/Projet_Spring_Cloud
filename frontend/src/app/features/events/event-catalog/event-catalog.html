@@ -2,12 +2,27 @@
   <div class="hero-content">
     <h1 id="catalog-title">Des événements.<br> <span>Des moments à vivre.</span></h1>
     <p>Retrouve les concerts, spectacles, rencontres sportives et autres événements à venir.</p>
-    <form class="search-form" (submit)="$event.preventDefault(); search(keyword.value)">
+    <form #filters class="search-form" (submit)="$event.preventDefault(); search(keyword.value, venue.value, from.value, through.value, min.value, max.value, category.value)">
       <label for="event-search">Rechercher un événement</label>
       <div class="search-row">
         <input id="event-search" type="search" #keyword placeholder="Nom de l’événement" />
         <button type="submit" [disabled]="loading()">Rechercher</button>
       </div>
+      <div class="filter-grid">
+        <label for="venue">Lieu<input id="venue" #venue placeholder="Casablanca" /></label>
+        <label for="category">Catégorie
+          <select id="category" #category>
+            <option value="">Toutes</option>
+            @for (item of categories; track item) { <option [value]="item">{{ item === 'AUTRE' ? 'Autre' : categoryLabel(item) }}</option> }
+          </select>
+        </label>
+        <label for="from">Du<input id="from" type="date" #from /></label>
+        <label for="through">Au<input id="through" type="date" #through /></label>
+        <label for="min">Prix min.<input id="min" type="number" min="0" step="0.01" #min placeholder="0" /></label>
+        <label for="max">Prix max.<input id="max" type="number" min="0" step="0.01" #max placeholder="Sans limite" /></label>
+      </div>
+      <button type="button" class="tf-secondary" (click)="filters.reset(); search('')">Réinitialiser les filtres</button>
+      @if (filterError()) { <p class="filter-error" role="alert">{{ filterError() }}</p> }
     </form>
   </div>
 </section>
@@ -25,7 +40,7 @@
   } @else if (error()) {
     <div class="tf-state tf-error" role="alert">
       <p>{{ error() }}</p>
-      <button type="button" class="tf-secondary" (click)="search(keyword.value)">Réessayer</button>
+      <button type="button" class="tf-secondary" (click)="loadPage(page())">Réessayer</button>
     </div>
   } @else {
     <div class="event-grid">
@@ -41,6 +56,9 @@
                 <p><span class="meta-name">Date</span>{{ event.startsAt | date:'dd/MM/yyyy · HH:mm' }}</p>
               }
               <p><span class="meta-name">Lieu</span>{{ event.venue }}</p>
+              @if (event.remainingSeats !== undefined && event.remainingSeats !== null) {
+                <p class="stock" [class.sold-out]="event.remainingSeats === 0">{{ event.remainingSeats === 0 ? 'Complet' : event.remainingSeats + (event.remainingSeats === 1 ? ' place restante' : ' places restantes') }}</p>
+              }
             </div>
             <div class="card-footer">
               <div class="price"><span>Tarif</span><strong>{{ event.price === 0 ? 'Gratuit' : event.price }}</strong></div>
