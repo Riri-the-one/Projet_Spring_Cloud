@@ -57,6 +57,12 @@ public class Payment {
         this.status = PaymentStatus.SUCCEEDED;
     }
 
+    public void refund() {
+        if (status == PaymentStatus.REFUNDED) return;
+        if (status != PaymentStatus.SUCCEEDED) throw new IllegalStateException("Payment not accepted");
+        status = PaymentStatus.REFUNDED;
+    }
+
     public void fail() {
         this.status = PaymentStatus.FAILED;
     }

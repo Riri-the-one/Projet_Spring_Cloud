@@ -1,6 +1,8 @@
 package com.ticketflow.bookingservice;
 
 import com.ticketflow.bookingservice.entities.Booking;
+import com.ticketflow.bookingservice.clients.EventStockClient;
+import com.ticketflow.bookingservice.service.BookingStockReleaseService;
 import com.ticketflow.bookingservice.entities.BookingStatus;
 import com.ticketflow.bookingservice.kafka.*;
 import com.ticketflow.bookingservice.repos.BookingRepo;
@@ -52,7 +54,8 @@ class PaymentEventHandlerTest {
         booking.setExpiresAt(now);
         handler.handleSuccess(payment(2));
         verify(expiration).expireBooking(1L);
-        verifyNoInteractions(outbox);
+        verify(outbox).saveEvent(eq(1L), argThat(e -> "PaymentRefundRequested".equals(e.eventType())));
+        verifyNoMoreInteractions(outbox);
     }
 
     @Test
@@ -60,5 +63,30 @@ class PaymentEventHandlerTest {
         assertThrows(IllegalArgumentException.class, () -> handler.handleSuccess(payment(99)));
         assertEquals(BookingStatus.PENDING, booking.getStatus());
         verifyNoInteractions(outbox);
+    }
+
+    @Test
+    void expirationAndReplayDoNotConfirmOrReleaseTwice() {
+        Clock clock = Clock.fixed(now, ZoneOffset.UTC);
+        var realExpiration = new BookingExpirationService(repo, outbox, clock);
+        var listener = new PaymentEventHandler(repo, outbox, realExpiration, clock);
+        booking.prepareReservation("request-1", "hold-1");
+        booking.activate();
+        booking.setExpiresAt(now);
+        var event = payment(2);
+        listener.handleSuccess(event);
+        assertTrue(booking.isReleasePending());
+        var stock = mock(EventStockClient.class);
+        var release = new BookingStockReleaseService(repo, stock);
+        release.releaseBooking(1L);
+        listener.handleSuccess(event);
+        release.releaseBooking(1L);
+        verify(stock).release(3L, "hold-1");
+        assertFalse(booking.isReleasePending());
+        assertEquals(BookingStatus.EXPIRED, booking.getStatus());
+        verify(outbox).saveEvent(eq(1L), argThat(e -> "BookingExpired".equals(e.eventType())));
+        verify(outbox, never()).saveEvent(eq(1L), argThat(e -> "BookingConfirmed".equals(e.eventType())));
+        verify(outbox, atLeastOnce()).saveEvent(eq(1L), argThat(e ->
+                "PaymentRefundRequested".equals(e.eventType()) && Long.valueOf(4).equals(e.data().get("paymentId"))));
     }
 }

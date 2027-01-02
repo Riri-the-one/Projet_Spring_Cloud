@@ -22,7 +22,8 @@ public class BookingEventProducer {
     public void publish(KafkaEvent event) {
         try {
             kafkaTemplate.send(
-                    "ticketflow.booking.events.v1",
+                    "PaymentRefundRequested".equals(event.eventType())
+                            ? "ticketflow.payment.refunds.v1" : "ticketflow.booking.events.v1",
                     event.aggregateId(),
                     objectMapper.writeValueAsString(event)
             ).get(35, TimeUnit.SECONDS);

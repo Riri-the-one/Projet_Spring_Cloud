@@ -21,6 +21,9 @@ public class BookingOutboxService {
     @Transactional
     public void saveEvent(Long bookingId, KafkaEvent event) {
         try {
+            // The booking row is locked by the handler during this check.
+            if ("PaymentRefundRequested".equals(event.eventType())
+                    && repository.existsByBookingIdAndEventType(bookingId, event.eventType())) return;
             String payload = objectMapper.writeValueAsString(event);
 
             repository.save(
