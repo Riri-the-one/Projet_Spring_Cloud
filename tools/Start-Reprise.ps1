@@ -6,7 +6,7 @@
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $state = Join-Path $root 'infra/reprise/.local'
-$compose = @('compose','--env-file',"$root/infra/reprise/compose.env",'-f',"$root/infra/docker-compose.reprise.yml")
+$compose = @('compose','-p','ticketflow-reprise','--env-file',"$root/infra/reprise/compose.env",'-f',"$root/infra/docker-compose.reprise.yml")
 $java = 'config-server','discovery-server','api-gateway','customer-service','event-service','booking-service','payment-service','ticket-service','notification-service','ai-assistant-service'
 $secrets = 'admin','customer','event','booking','payment','ticket','notification','booking-client'
 $clock = [Diagnostics.Stopwatch]::StartNew()
@@ -18,11 +18,10 @@ try {
     if ($LASTEXITCODE) { throw 'Démarrer Docker Desktop, attendre « Engine running », puis relancer ce script.' }
 
     # Un port déjà pris par une AUTRE application : on s'arrête, on n'arrête rien à sa place.
-    $running = @(docker ps --filter label=com.docker.compose.project=ticketflow-reprise --format '{{.Names}}')
-    if (!$running.Count) {
-        $busy = @(Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | Where-Object { $_.LocalPort -in (4200,8080,8081,8082,8083,8084,8085,8086,8087,8180,8761,8888,39092) } | Select-Object -ExpandProperty LocalPort -Unique)
-        if ($busy.Count) { throw "Ports déjà utilisés : $($busy -join ', '). Fermer l'application concernée (docker ps, ng serve, IntelliJ) puis relancer." }
-    }
+    $owned = @(docker ps --filter label=com.docker.compose.project=ticketflow-reprise --format '{{.Ports}}') -join ','
+    if ($LASTEXITCODE) { throw 'Inventaire des ports Docker indisponible.' }
+    $busy = @(Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | Where-Object { $_.LocalPort -in (4200,8080,8081,8082,8083,8084,8085,8086,8087,8180,8761,8888,39092) -and $owned -notmatch ":$($_.LocalPort)->" } | Select-Object -ExpandProperty LocalPort -Unique)
+    if ($busy.Count) { throw "Ports déjà utilisés : $($busy -join ', '). Fermer l'application concernée (docker ps, ng serve, IntelliJ) puis relancer." }
 
     if ($Rebuild -or @($java | Where-Object { !(Test-Path "services/$_/target/$_-0.0.1-SNAPSHOT.jar") }).Count) {
         & .\mvnw.cmd -B -ntp -q -T 3 package -DskipTests
@@ -40,6 +39,7 @@ try {
     # Mots de passe locaux, créés une seule fois : ils doivent rester avec les volumes.
     $missing = @($secrets | Where-Object { !(Test-Path "$state/$_.secret") })
     $volumes = @(docker volume ls --filter label=com.docker.compose.project=ticketflow-reprise --format '{{.Name}}')
+    if ($LASTEXITCODE) { throw 'Inventaire des volumes indisponible : aucune migration lancée.' }
     if ($missing.Count -and $volumes.Count) { throw "Volumes existants mais mots de passe absents dans $state : restaurer ce dossier." }
     New-Item -ItemType Directory -Force $state | Out-Null
     foreach ($name in $missing) { [IO.File]::WriteAllText("$state/$name.secret", [guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N')) }
@@ -47,6 +47,25 @@ try {
         $realm = [IO.File]::ReadAllText("$root/infra/keycloak/ticketflow-cours-realm.json") | ConvertFrom-Json
         ($realm.clients | Where-Object clientId -eq 'ticketflow-booking-service') | Add-Member secret ([IO.File]::ReadAllText("$state/booking-client.secret"))
         [IO.File]::WriteAllText("$state/realm.json", ($realm | ConvertTo-Json -Depth 60))
+    }
+
+    # PR #29 : avant Flyway, ne démarrer que PostgreSQL. Relire chaque archive depuis l'hôte
+    # et la décompresser entièrement ; une sauvegarde illisible interdit le démarrage métier.
+    if ($volumes -contains 'ticketflow-reprise_postgres-data') {
+        & docker @compose up -d --no-deps --wait postgres
+        if ($LASTEXITCODE) { throw 'PostgreSQL indisponible : aucune migration lancée.' }
+        $stamp = Get-Date -Format 'yyyyMMdd-HHmmss-fff'
+        foreach ($db in 'ticketflow_booking','ticketflow_payment') {
+            $file = "$db-$stamp.dump"
+            & docker @compose exec -T postgres pg_dump -U postgres -Fc -f "/tmp/$file" $db
+            if ($LASTEXITCODE) { throw "Échec sauvegarde $db." }
+            & docker @compose cp "postgres:/tmp/$file" "$state/$file"
+            if ($LASTEXITCODE) { throw "Échec copie $db." }
+            & docker @compose exec -T postgres pg_restore -f /dev/null "/demo/$file"
+            if ($LASTEXITCODE) { throw "Archive invalide : $file." }
+            & docker @compose exec -T postgres rm -f "/tmp/$file"
+            Write-Host "Sauvegarde vérifiée : $state/$file"
+        }
     }
 
     # Les services lisent leur configuration au démarrage : changer de source impose de les recréer.
@@ -77,5 +96,5 @@ try {
     Write-Host ("TicketFlow est prêt en {0:n0} s." -f $clock.Elapsed.TotalSeconds) -ForegroundColor Green
     Write-Host '  Application : http://localhost:4200     Gateway : http://localhost:8080/api/events'
     Write-Host '  Eureka      : http://localhost:8761     Keycloak : http://localhost:8180'
-    Write-Host '  Comptes du TP8 (mot de passe = nom) : salma, youssef (CUSTOMER), karim (ORGANIZER), amina (ADMIN)'
+    Write-Host '  Comptes du TP8 : salma, youssef (CUSTOMER), karim (ORGANIZER), amina (ADMIN)'
 } finally { $env:TICKETFLOW_CONFIG_MODE = $previousMode; Pop-Location }

@@ -14,6 +14,7 @@ try {
         New-Item -ItemType File "$testRoot/infra/reprise/.local/$name.secret" | Out-Null
     }
     function npm.cmd { $probe.built = $true; $script:LASTEXITCODE = 0; if ($failBuild) { throw 'angular-test' } }
+    function Get-NetTCPConnection { }
     function docker {
         $script:LASTEXITCODE = 0
         switch ($args[0]) {

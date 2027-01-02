@@ -7,6 +7,7 @@ Projet universitaire d'Arij, Salma, Manar et Zainab.
 | Je veux | Document |
 | --- | --- |
 | Lancer l'application | [Guide de lancement](docs/reprise-tp1-tp9/GUIDE_LANCEMENT.md) |
+| Lancer les deux assistants | [Guide de Zainab](docs/ZAINAB_SOUTENANCE.md) · [Flux IA et validation](docs/ZAINAB_TP10.md) |
 | Présenter les TP1 à TP9 | [Guide de démonstration](docs/reprise-tp1-tp9/05_GUIDE_DEMONSTRATION.md) |
 | Voir ce qui est validé et testé | [Validation](docs/reprise-tp1-tp9/03_VALIDATION_TP1_TP9.md), [tests et preuves](docs/reprise-tp1-tp9/04_TESTS_ET_PREUVES.md) |
 | Trouver un autre document | [Index de la documentation](docs/README.md) |
@@ -50,23 +51,48 @@ composants déjà présents des éléments planifiés et des choix restant à va
 - **Event-driven architecture**: asynchronous messaging with Apache Kafka
 - **Distributed transactions**: Saga pattern, Outbox pattern, idempotency
 - **Containerization**: Docker and Docker Compose
-- **AI integration** *(later)*: natural-language search and RAG assistant with Spring AI
+- **AI integration**: read-only discovery with Spring AI and a separate Telegram/MCP assistant
 
 ## Architecture
 
 ```mermaid
-flowchart LR
-    Angular -->|OAuth2 code + PKCE| Keycloak
-    Angular -->|JWT| Gateway
-    Gateway --> Customer & Event & Booking & Payment & Ticket & Notification
-    Booking -->|OpenFeign + circuit breaker| Event & Customer
-    Payment -->|Outbox| Kafka
-    Booking <-->|Outbox| Kafka
-    Kafka --> Ticket & Notification
-    Notification -->|SSE| Angular
+flowchart TB
+    subgraph Core["Plateforme · accès et assistant"]
+        Angular -->|OIDC et PKCE| Keycloak
+        Angular -->|HTTP et JWT| GW[API Gateway]
+        GW -.-> Eureka & Config[Config Server]
+        GW --> AI[AI Assistant Service]
+        AI --> Spring[Spring AI] --> Ollama
+        AI -->|GET via EventTools| GW
+        AI --> JDBC[(Mémoire JDBC)]
+    end
+    subgraph Demo["Telegram · processus séparés"]
+        TG[Telegram] -->|Webhook HTTPS| CF[Cloudflare]
+        CF --> Relay[Relais filtré]
+        Poll[Long Polling] -. getUpdates .-> TG
+        Poll -. secours .-> Relay
+        Relay --> Proxy[Gateway de démo] --> Bot[Telegram Bot Service]
+        Bot -->|intention| Groq
+        Bot --> MCP[MCP Tool Server]
+        Bot -->|sendMessage| TG
+        MCP -. secours .-> Local[Event H2]
+    end
+    subgraph Business["Plateforme · services métier"]
+        Payment -->|REST| Booking
+        Booking -->|OpenFeign et REST stock| Event
+        Booking -->|REST| Customer
+        Booking <--> Kafka
+        Payment <--> Kafka
+        Kafka --> Ticket & Notification
+    end
+    GW -->|routes HTTP| Business
+    AI -->|BookingTools| Booking
+    MCP -->|GET public| Event
 ```
 
-Chaque service s'enregistre dans Eureka, lit sa configuration dans Config Server et possède sa propre base PostgreSQL.
+Les six services métier possèdent chacun leur base PostgreSQL. Ils s’enregistrent dans Eureka et lisent Config Server, comme la Gateway et l’assistant web. Booking et Payment publient via leurs outbox et consomment respectivement les résultats de paiement et les demandes de remboursement. Le flux SSE de Notification rejoint Angular via la Gateway. La mémoire de l’assistant utilise H2 sur volume, indépendamment du catalogue Event. Aucun modèle ne se connecte à une base.
+
+Le schéma montre le lanceur Windows : **un seul** transport Telegram et **un seul** catalogue par session. La Gateway de démo n’est pas celle du groupe. Voir les [deux flux détaillés](docs/ZAINAB_TP10.md).
 
 | Module | Role | Key technology | Status |
 |---|---|---|---|
@@ -81,7 +107,7 @@ Chaque service s'enregistre dans Eureka, lit sa configuration dans Config Server
 | `notification-service` | Simulated notifications and live stream (SSE) | Kafka consumer | Implemented |
 | `frontend` | Catalog, customer and organizer areas, Keycloak login | Angular | Implemented |
 | `mcp-tool-server` | Read-only catalog tools for the assistant | MCP Streamable HTTP | Implemented, started separately |
-| `ai-assistant-service` | Read-only chat assistant (TP10) | Spring AI, Ollama or Anthropic | Starter module |
+| `ai-assistant-service` | Read-only chat assistant (TP10) | Spring AI, Ollama or Anthropic | Implemented |
 | `telegram-bot-service` | Read-only assistant via Telegram | Groq (optional) + Telegram Bot API, offline mock mode | Implemented, started separately |
 
 ## Tech stack

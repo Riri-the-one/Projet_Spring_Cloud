@@ -1,6 +1,6 @@
-# Windows PowerShell 5.1. Les consoles enfants gardent la propriete des processus et des secrets.
+﻿# Windows PowerShell 5.1. Les consoles enfants gardent la propriete des processus et des secrets.
 [CmdletBinding()]
-param([ValidateSet('Menu','Web','Webhook','Polling')][string]$Mode='Menu',[guid]$Session)
+param([ValidateSet('Menu','Web','Webhook','Polling')][string]$Mode='Menu',[guid]$Session,[switch]$H2)
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
 $launcher=$PSCommandPath
@@ -12,6 +12,36 @@ function Get-StopSignal([guid]$Id) {
     Join-Path ([IO.Path]::GetTempPath()) "ticketflow-$Id.stop"
 }
 
+function Remove-OldTelegramWebhook {
+    $api=Join-Path $PSScriptRoot 'Telegram-Zainab.ps1'
+    $token=$guard=$null
+    try {
+        $token=Read-Host 'Jeton BotFather (saisie masquee)' -AsSecureString
+        if (!$token.Length) { Write-Warning 'Jeton obligatoire.'; return }
+        $botName=& $api getMe -BotToken $token
+        Write-Host "Bot verifie : @$botName"
+        # Meme garde que Start-ZainabDemo, conservee pendant la confirmation.
+        $created=$false
+        $guard=[Threading.EventWaitHandle]::new($false,[Threading.EventResetMode]::ManualReset,"Local\TicketFlow-$botName",[ref]$created)
+        $url=(& $api getWebhookInfo -BotToken $token).url
+        if (!$url) { Write-Host 'Aucun webhook configure.'; return }
+        Write-Host "Domaine du webhook : $(([uri]$url).Host)"
+        if (!$created) { Write-Warning 'Session locale active : suppression refusee. Arreter la session proprietaire.'; return }
+        if ((Read-Host 'Supprimer ce webhook ? [O/N]') -ne 'O') { Write-Host 'Suppression annulee.'; return }
+        if ((& $api getWebhookInfo -BotToken $token).url -cne $url) {
+            Write-Warning 'Webhook modifie entre-temps : suppression annulee.'
+            return
+        }
+        & $api deleteWebhook -BotToken $token
+        if ((& $api getWebhookInfo -BotToken $token).url) { Write-Warning 'Un webhook est encore actif.' }
+        else { Write-Host 'Suppression confirmee.' }
+    } catch { Write-Warning 'Verification ou suppression non confirmee. Verifier le jeton et la connexion.' }
+    finally {
+        if ($guard) { $guard.Dispose() }
+        if ($token) { $token.Dispose() }
+    }
+}
+
 function Invoke-DemoConsole {
     if (!$Session -or $Session -eq [guid]::Empty) { throw 'Session absente.' }
     $signal=Get-StopSignal $Session
@@ -20,9 +50,9 @@ function Invoke-DemoConsole {
         if ($Mode -eq 'Web') {
             $env:OLLAMA_MODEL=$model
             $env:TF_WEB_STOP_SIGNAL=$signal
-            & "$PSScriptRoot\Start-ZainabWeb.ps1"
+            & "$PSScriptRoot\Start-ZainabWeb.ps1" -H2:$H2
         } else {
-            & "$PSScriptRoot\Start-ZainabDemo.ps1" -Telegram -Groq -NoBuild -Polling:($Mode -eq 'Polling') -StopSignal $signal
+            & "$PSScriptRoot\Start-ZainabDemo.ps1" -Telegram -Groq -NoBuild -CommonCatalog:(!$H2) -Polling:($Mode -eq 'Polling') -StopSignal $signal
             if ($Mode -eq 'Webhook') {
                 Write-Host 'Q pour retirer le webhook et arreter. Ne pas fermer la fenetre avec X.'
                 while (![IO.File]::Exists($signal)) {
@@ -65,11 +95,6 @@ function Start-DemoConsole([string]$Kind) {
     if ($key -eq 'Web') {
         if (!(Test-LocalEndpoint $issuer)) { throw 'Keycloak indisponible : lancer 1 et attendre.' }
         if (!(Test-LocalModel)) { throw "Demarrer Ollama avec $model." }
-        foreach ($ref in 'origin/main','origin/feature/manar-tp10-events-chat','273c106^') {
-            git rev-parse --verify --quiet "$ref^{commit}" | Out-Null
-            if ($LASTEXITCODE) { throw "Reference Git absente : $ref" }
-        }
-        if ((Read-Host 'Autoriser npm ci (dependances du projet dans la copie temporaire uniquement) ? [o/N]') -ne 'o') { return }
     } else {
         if ($Kind -eq 'Webhook' -and !(Get-Command cloudflared.exe -ErrorAction SilentlyContinue)) { throw 'cloudflared absent : utiliser 4.' }
         foreach ($service in 'event-service','api-gateway','mcp-tool-server','telegram-bot-service') {
@@ -78,7 +103,7 @@ function Start-DemoConsole([string]$Kind) {
     }
     $id=[guid]::NewGuid()
     $process=Start-Process -FilePath "$PSHOME\powershell.exe" -WorkingDirectory $root -PassThru -WindowStyle Normal -ArgumentList (
-        '-NoProfile -ExecutionPolicy Bypass -File "'+$launcher+'" -Mode '+$Kind+' -Session '+$id)
+        '-NoProfile -ExecutionPolicy Bypass -File "'+$launcher+'" -Mode '+$Kind+' -Session '+$id+$(if ($H2) {' -H2'}))
     $children[$key]=@{Process=$process; Signal=(Get-StopSignal $id); Mode=$Kind}
     Write-Host "$Kind : suivre la console separee. Option 6 pour demander l'arret."
 }
@@ -119,17 +144,15 @@ function Invoke-TicketFlowStack([switch]$Stop) {
     if (Get-ActiveDemo Web) { throw 'Arreter la demo web avant de modifier la pile Keycloak.' }
     $env:COMPOSE_PROJECT_NAME='ticketflow-reprise'
     if ($Stop) {
+        if (!$H2 -and (Get-ActiveDemo Telegram)) { throw 'Arreter Telegram avec 6 avant la plateforme.' }
         & "$PSScriptRoot\Stop-Reprise.ps1"
         if ($LASTEXITCODE) { throw 'Echec de Docker Compose stop.' }
     } else {
         if (Get-ActiveDemo Telegram) { throw 'Demarrer la plateforme avant Telegram pour eviter un conflit de ports.' }
-        if (!(Test-Path frontend/dist/ticketflow-web/browser/index.html) -and !(Test-Path frontend/node_modules)) {
-            throw 'Dependances Angular absentes. Preparer le frontend selon le guide.'
-        }
         $env:ASSISTANT_PROVIDER='ollama'
         $env:OLLAMA_MODEL=$model
         $env:OLLAMA_URL='http://host.docker.internal:11434'
-        & "$PSScriptRoot\Start-Reprise.ps1" -ConfigGit
+        & "$PSScriptRoot\Start-Reprise.ps1" -ConfigGit -Rebuild
     }
 }
 
@@ -155,8 +178,11 @@ TicketFlow | Zainab
 5 - Verifier l'etat des services et prerequis
 6 - Arreter proprement les demonstrations de ce menu
 7 - Arreter la plateforme Docker
+8 - Vérifier et supprimer l'ancien webhook Telegram
 0 - Quitter (les consoles ouvertes restent autonomes)
 '@
+        if ($H2) { Write-Host 'Options 2-4 : catalogues H2 isoles.' }
+        else { Write-Host 'Options 2-4 : catalogue de la plateforme (lancer 1 avant).' }
         $choice=Read-Host 'Choix'
         try {
             switch ($choice) {
@@ -167,8 +193,9 @@ TicketFlow | Zainab
                 '5' { Show-TicketFlowStatus }
                 '6' { Stop-MenuDemos }
                 '7' { Invoke-TicketFlowStack -Stop }
+                '8' { Remove-OldTelegramWebhook }
                 '0' { return }
-                default { Write-Warning 'Choisir entre 0 et 7.' }
+                default { Write-Warning 'Choisir entre 0 et 8.' }
             }
         } catch { Write-Warning $_.Exception.Message }
     } while ($null -ne $choice)

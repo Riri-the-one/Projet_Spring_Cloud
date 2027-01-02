@@ -10,10 +10,9 @@ TASK route: choose ONE read tool. For an explicit numeric event reference use ge
 or get_remaining_seats for availability. Otherwise use search_events; only include filters
 explicitly requested. A city is venue. Use categorie CONCERT for concerts, not keyword.
 Never use a budget as an ID. For follow-ups refer only to previousResultIds.
+today and zone give the current local date and time zone. Java computes relative date
+ranges, prices and free/paid filters. Do not use those words as keywords or venue names.
+Paid events are a catalogue filter, not a payment. Java ranks the verified results.
 If not calling a tool, return one JSON object with key action and optional object args:
 action help for greetings/help, clarify for unclear requests, or the exact read tool name
 and args matching its parameters. No prose. Example: {"action":"search_events","args":{}}
-
-TASK rank: no tool calls. Select up to three relevant published events from this request.
-Return ONLY {"ids":[...]} with integer IDs in preference order, or {"ids":[]} for no match.
-Never output a title, explanation or other text.
