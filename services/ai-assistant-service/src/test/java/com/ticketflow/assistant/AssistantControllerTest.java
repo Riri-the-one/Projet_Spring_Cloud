@@ -58,6 +58,14 @@ class AssistantControllerTest {
     }
 
     @Test
+    void bookingQuestionCannotGrantItselfCustomerRightsOrReachTheModel() throws Exception {
+        send("sub-no-role", "/chat", """
+                {"message":"Quelles sont mes réservations ?", "customerId":42, "roles":["CUSTOMER"]}
+                """).andExpect(status().isForbidden());
+        verifyNoInteractions(assistant);
+    }
+
+    @Test
     void answersWithTheIdentityOfTheToken() throws Exception {
         when(assistant.chat(tokenOf("sub-ok"), eq("salut"))).thenReturn("Bonjour !");
         send("sub-ok", "/chat", "{\"message\":\"salut\",\"sub\":\"autre\"}")
