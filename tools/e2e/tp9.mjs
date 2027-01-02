@@ -96,11 +96,15 @@ await step('salma : /my-bookings, connexion, puis retour sur Mes réservations',
   await salma.page.waitForURL('**/client/reservations');
   const text = await header(salma.page);
   expect(text.includes('salma') && text.includes('CUSTOMER') && !text.includes('Espace organisateur'), text);
+  // Base neuve : le profil se crée dans « Mon profil » ; les réservations montrent une liste vide.
+  await salma.page.goto(`${APP}/client/profile`);
+  await salma.page.getByText(/Créer mon profil client|Mes notifications/).waitFor();
   if (await salma.page.getByText('Créer mon profil client').isVisible()) {
     await salma.page.locator('[name=firstName]').fill('Salma');
     await salma.page.locator('[name=lastName]').fill('Test');
     await salma.page.locator('[name=email]').fill('salma@ticketflow.test');
     await salma.page.getByRole('button', { name: 'Créer mon profil' }).click();
+    await salma.page.getByText('Mes notifications').waitFor();
   }
 });
 await step("salma : l'espace organisateur est refusé", async () => {
