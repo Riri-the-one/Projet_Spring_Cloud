@@ -1,20 +1,26 @@
 param(
-    [Parameter(Mandatory)][ValidateSet('getMe','setWebhook','getWebhookInfo','deleteWebhook')][string]$Action,
+    [Parameter(Mandatory)][ValidateSet('getMe','getUpdates','setWebhook','getWebhookInfo','deleteWebhook')][string]$Action,
     [Security.SecureString]$BotToken,
     [string]$WebhookUrl=$env:TELEGRAM_WEBHOOK_URL,
-    [string]$WebhookSecret=$env:TELEGRAM_WEBHOOK_SECRET
+    [string]$WebhookSecret=$env:TELEGRAM_WEBHOOK_SECRET,
+    [long]$Offset=0,
+    [switch]$Acknowledge
 )
 $ErrorActionPreference='Stop'
 Add-Type -AssemblyName System.Net.Http
 $credential=if ($BotToken) { [Net.NetworkCredential]::new('', $BotToken).Password } else { $env:TELEGRAM_BOT_TOKEN }
 if ($credential -notmatch '^[0-9]+:[A-Za-z0-9_-]+$') { throw 'Format du jeton BotFather incorrect.' }
 $data=@{}
+if ($Action -eq 'getUpdates') {
+    $data=@{offset=$Offset;timeout=10;limit=10;allowed_updates=@('message','callback_query')}
+    if ($Acknowledge) { $data.timeout=0; $data.limit=1 }
+}
 if ($Action -eq 'setWebhook') {
     $url=$null
     if (![uri]::TryCreate($WebhookUrl,[UriKind]::Absolute,[ref]$url) -or $WebhookUrl -cne $url.AbsoluteUri) { throw 'URL webhook non canonique' }
     if (!$url.IsAbsoluteUri -or $url.Scheme -ne 'https' -or $url.UserInfo -or $url.Query -or $url.Fragment -or $url.AbsolutePath -cne '/webhooks/telegram') { throw 'URL HTTPS exacte requise' }
     if ($WebhookSecret -notmatch '^[a-zA-Z0-9_-]{1,256}$') { throw 'Secret webhook invalide' }
-    $data=@{url=$url.AbsoluteUri;secret_token=$WebhookSecret;allowed_updates=@('message');max_connections=4}
+    $data=@{url=$url.AbsoluteUri;secret_token=$WebhookSecret;allowed_updates=@('message','callback_query');max_connections=4}
 }
 $handler=[Net.Http.HttpClientHandler]::new()
 $handler.AllowAutoRedirect=$false
@@ -53,6 +59,10 @@ try {
         throw 'Refus Telegram'
     }
     switch ($Action) {
+        'getUpdates' {
+            if ($result.result -isnot [array]) { throw 'Lot Telegram invalide' }
+            $result.result
+        }
         'getMe' {
             if (!$result.result.is_bot -or !$result.result.username) { throw 'Bot invalide' }
             $result.result.username
@@ -64,8 +74,10 @@ try {
         default { if ($result.result -ne $true) { throw 'Echec' }; Write-Host "$Action OK" }
     }
 } catch {
+    if ($Action -eq 'getUpdates') { $diagnostic="Telegram getUpdates : $status." }
     if (!$diagnostic) { $diagnostic="Telegram $Action ($status) : connexion impossible ou reponse inattendue." }
     $failure=[InvalidOperationException]::new($diagnostic)
+    $failure.Data['Status']=$status
     $failure.Data['TemporaryDns']=$temporaryDns
     throw $failure
 }

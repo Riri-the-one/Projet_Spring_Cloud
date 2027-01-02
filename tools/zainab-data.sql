@@ -1,3 +1,17 @@
-INSERT INTO events (id,title,venue,starts_at,price,capacity,status,created_at) VALUES
-(12,'Concert Atlas','Rabat','2030-05-20 19:00:00+00',125.00,300,'PUBLISHED',CURRENT_TIMESTAMP),
-(13,'Concert Secret','Rabat','2030-06-01 19:00:00+00',90,200,'DRAFT',CURRENT_TIMESTAMP);
+INSERT INTO events (id,title,venue,starts_at,price,capacity,status,categorie,created_at) VALUES
+(12,'Concert Atlas','Rabat','2030-05-20 19:00:00+00',125.00,300,'PUBLISHED','CONCERT',CURRENT_TIMESTAMP),
+(13,'Concert Secret','Rabat','2030-06-01 19:00:00+00',90,200,'DRAFT','CONCERT',CURRENT_TIMESTAMP),
+(14,'Rencontres du numérique','Casablanca','2030-05-21 09:00:00+00',60,180,'PUBLISHED','CONFERENCE',CURRENT_TIMESTAMP),
+(15,'Jazz sur le port','Tanger','2030-05-25 20:30:00+00',180,450,'PUBLISHED','CONCERT',CURRENT_TIMESTAMP),
+(16,'Course des remparts','Marrakech','2030-06-02 07:00:00+00',40,900,'PUBLISHED','SPORT',CURRENT_TIMESTAMP),
+(17,'Festival des vents','Essaouira','2030-06-06 16:00:00+00',0,500,'PUBLISHED','FESTIVAL',CURRENT_TIMESTAMP),
+(18,'Théâtre des ombres','Fès','2030-06-10 18:30:00+00',75,120,'PUBLISHED','SPECTACLE',CURRENT_TIMESTAMP),
+(19,'Concert Océan','Agadir','2030-06-13 20:00:00+00',140,320,'PUBLISHED','CONCERT',CURRENT_TIMESTAMP),
+(20,'Atelier de poterie','Safi','2030-06-15 10:00:00+00',95,20,'PUBLISHED','AUTRE',CURRENT_TIMESTAMP),
+(21,'Sciences et climat','Rabat','2030-06-19 14:00:00+00',35,150,'PUBLISHED','CONFERENCE',CURRENT_TIMESTAMP),
+(22,'Coupe de basket','Oujda','2030-06-22 15:00:00+00',50,650,'PUBLISHED','SPORT',CURRENT_TIMESTAMP),
+(23,'Festival du court métrage','Tétouan','2030-06-28 17:00:00+00',100,250,'PUBLISHED','FESTIVAL',CURRENT_TIMESTAMP),
+(24,'Contes de la médina','Meknès','2030-07-03 18:00:00+00',30,85,'PUBLISHED','SPECTACLE',CURRENT_TIMESTAMP),
+(25,'Concert Andalou','Casablanca','2030-07-09 19:30:00+00',210,400,'PUBLISHED','CONCERT',CURRENT_TIMESTAMP),
+(26,'Balade photo','Chefchaouen','2030-07-13 08:00:00+00',55,30,'PUBLISHED','AUTRE',CURRENT_TIMESTAMP),
+(27,'Nuit du cirque','El Jadida','2030-07-20 20:00:00+00',115,350,'PUBLISHED','SPECTACLE',CURRENT_TIMESTAMP);

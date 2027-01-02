@@ -24,7 +24,7 @@ Les erreurs 400, 429 et 503 du service sont en `application/problem+json` : Angu
 
 ## Brancher le modèle
 
-`AssistantService` est provisoire et répond toujours 503. Le remplacer en gardant ces trois méthodes :
+Le [raccordement de Zainab](ZAINAB_TP10.md) conserve ces trois méthodes. Les lectures du catalogue nécessitent aussi les outils de Manar ; en leur absence, elles échouent en 503 :
 
 - `chat(Jwt, String)`, `recommend(Jwt, String)` et `forget(Jwt)` ;
 - en cas de panne du modèle, lever `AssistantUnavailableException(cause)`. Ne pas recréer la classe interne du TP : `ApiExceptionHandler` traite déjà celle-ci ;

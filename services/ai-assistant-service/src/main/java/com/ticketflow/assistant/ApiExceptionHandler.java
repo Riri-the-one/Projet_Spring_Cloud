@@ -36,7 +36,7 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(AssistantUnavailableException.class)
     ProblemDetail unavailable(AssistantUnavailableException ex) {
-        log.error("503 sent to the client, cause: {}", String.valueOf(ex.getCause()));
+        log.error("503 sent to the client, cause: {}", ex.getCause().getClass().getSimpleName());
         return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage());
     }
 

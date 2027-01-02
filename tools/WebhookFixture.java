@@ -24,6 +24,18 @@ class WebhookFixture {
                     calls.set("");
                 } else if (path.equals("/calls")) {
                     result=calls.get();
+                } else if (path.endsWith("/getUpdates")) {
+                    String body=new String(x.getRequestBody().readAllBytes(),StandardCharsets.UTF_8);
+                    calls.updateAndGet(s->s+"U");
+                    if (mode.equals("stopPoll") && body.contains("\"timeout\":0") && body.contains("\"offset\":43"))
+                        result="{\"ok\":true,\"result\":[]}";
+                    else if (!body.contains("\"callback_query\"") || !body.contains("\"timeout\":10")) status=422;
+                    else if (tries++==0) result="{\"ok\":true,\"result\":[{\"update_id\":41,\"message\":{\"text\":\"/start\"}},{\"update_id\":41,\"message\":{\"text\":\"/start\"}},{\"update_id\":42,\"callback_query\":{\"data\":\"btn\"}}]}";
+                    else status=body.contains("\"offset\":43") ? 409 : 422;
+                } else if (path.equals("/webhooks/telegram") && (mode.equals("poll") || mode.equals("stopPoll"))) {
+                    String body=new String(x.getRequestBody().readAllBytes(),StandardCharsets.UTF_8);
+                    if (!"fixture_secret".equals(x.getRequestHeaders().getFirst("X-Telegram-Bot-Api-Secret-Token"))) status=403;
+                    calls.updateAndGet(s->s+(body.contains("/start")?"M":body.contains("btn")?"B":"?"));
                 } else if (path.equals("/webhooks/telegram")) {
                     calls.updateAndGet(s->s+"G");
                     status=x.getRequestMethod().equals("GET") && x.getRequestHeaders().keySet().stream()
@@ -35,12 +47,15 @@ class WebhookFixture {
                 } else if (path.endsWith("/getWebhookInfo")) {
                     calls.updateAndGet(s->s+"I");
                     result="{\"ok\":true,\"result\":{\"url\":\""+current+"\"}}";
+                } else if (path.endsWith("/deleteWebhook")) {
+                    calls.updateAndGet(s->s+"D");
+                    current="";
                 } else if (path.endsWith("/setWebhook")) {
                     calls.updateAndGet(s->s+"S");
                     String body=new String(x.getRequestBody().readAllBytes(),StandardCharsets.UTF_8);
                     boolean valid=x.getRequestMethod().equals("POST") &&
                         x.getRequestHeaders().getFirst("Content-Type").startsWith("application/json") &&
-                        body.contains("\"url\":\""+URL+"\"") && body.contains("\"allowed_updates\":[\"message\"]") &&
+                        body.contains("\"url\":\""+URL+"\"") && body.contains("\"allowed_updates\":[\"message\",\"callback_query\"]") &&
                         body.contains("\"secret_token\":\"fixture_secret\"") && body.contains("\"max_connections\":4");
                     tries++;
                     if (!valid) status=422;
