@@ -139,7 +139,12 @@ try {
     await page.locator('#assistant-message').focus();
     console.log('Discussion libre : ' + chatUrl + ' (dans cette fenêtre Edge uniquement).');
     console.log('Gardez cette console ouverte. Fermez cet onglet pour arrêter la démo.');
-    await page.waitForEvent('close',{ timeout:0 });
+    const signal = process.env.TF_WEB_STOP_SIGNAL;
+    if (signal) {
+      while (!page.isClosed() && !existsSync(signal)) await sleep(400);
+    } else {
+      await page.waitForEvent('close',{ timeout:0 });
+    }
   } else {
     const chat = await submit('Envoyer','Combien de places pour #12 ?',200);
     assert.ok([reference.title, reference.price, reference.remainingSeats].every(v => chat.answer.includes(String(v))));
